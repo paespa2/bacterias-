@@ -24,6 +24,9 @@ local ROT = CFrame.Angles(0, 0, math.rad(90))
 local Y_BASE = 0.6
 local COLOR_NUCLEO = Color3.fromRGB(235, 255, 250)
 local COLOR_ESCUDO = Color3.fromRGB(120, 225, 255)
+local COLOR_BUFF_ATP = Color3.fromRGB(255, 220, 85)
+local COLOR_BIO_LENTO = Color3.fromRGB(55, 200, 185)
+local COLOR_TOXINA = Color3.fromRGB(235, 65, 130)
 local COLOR_PROYECTIL = Color3.fromRGB(255, 235, 110)
 local COLOR_GOLPE = Color3.fromRGB(255, 255, 255)
 
@@ -34,6 +37,7 @@ type VisualBacteria = {
 	cuerpo: Part,
 	nucleo: Part,
 	escudo: Part,
+	auraEstado: Part,
 	etiqueta: BillboardGui,
 	lblNombre: TextLabel,
 	barraRelleno: Frame,
@@ -45,6 +49,10 @@ type VisualBacteria = {
 	vidaMax: number,
 	vivo: boolean,
 	protegido: boolean,
+	buffAtaque: boolean,
+	enBiopelicula: boolean,
+	enToxina: boolean,
+	danoToxico: boolean,
 	flashHasta: number,
 }
 
@@ -142,6 +150,7 @@ function RenderizadorPvP.crear(localUserId: number)
 		pool.soltar(b.cuerpo)
 		pool.soltar(b.nucleo)
 		pool.soltar(b.escudo)
+		pool.soltar(b.auraEstado)
 		bacterias[uid] = nil
 	end
 
@@ -172,6 +181,7 @@ function RenderizadorPvP.crear(localUserId: number)
 		local cuerpo = pool.obtener(diam, colorBase, 0, spriteJugador)
 		local nucleo = pool.obtener(PvPConfig.RadioBacteria * 0.85, COLOR_NUCLEO, 0, nil)
 		local escudo = pool.obtener(PvPConfig.RadioBacteria * 2.7, COLOR_ESCUDO, 0.6, nil)
+		local auraEstado = pool.obtener(PvPConfig.RadioBacteria * 3.1, COLOR_BUFF_ATP, 1, nil)
 		local bb, lbl, relleno = crearEtiquetaBacteria(cuerpo, s.n)
 
 		local nuevo: VisualBacteria = {
@@ -181,6 +191,7 @@ function RenderizadorPvP.crear(localUserId: number)
 			cuerpo = cuerpo,
 			nucleo = nucleo,
 			escudo = escudo,
+			auraEstado = auraEstado,
 			etiqueta = bb,
 			lblNombre = lbl,
 			barraRelleno = relleno,
@@ -192,6 +203,10 @@ function RenderizadorPvP.crear(localUserId: number)
 			vidaMax = s.vm,
 			vivo = s.a,
 			protegido = s.p,
+			buffAtaque = s.ba == true,
+			enBiopelicula = s.bp == true,
+			enToxina = s.tx == true,
+			danoToxico = s.ta == true,
 			flashHasta = 0,
 		}
 		bacterias[s.id] = nuevo
@@ -219,8 +234,16 @@ function RenderizadorPvP.crear(localUserId: number)
 			b.vidaMax = s.vm
 			b.vivo = s.a
 			b.protegido = s.p
+			b.buffAtaque = s.ba == true
+			b.enBiopelicula = s.bp == true
+			b.enToxina = s.tx == true
+			b.danoToxico = s.ta == true
 			b.nombre = s.n
 			b.lblNombre.Text = s.n
+
+			if s.cur and s.id == localUserId then
+				Sonido.reproducir("Gema")
+			end
 
 			if s.v < vidaAnterior and s.a then
 				b.flashHasta = os.clock() + 0.14
@@ -294,8 +317,11 @@ function RenderizadorPvP.crear(localUserId: number)
 		for uid, b in pairs(bacterias) do
 			if b.vivo then
 				if uid == localUserId and enCombate then
-					b.visX += localDirX * PvPConfig.VelocidadBase * dt
-					b.visZ += localDirZ * PvPConfig.VelocidadBase * dt
+					local velMov = if b.enBiopelicula
+						then PvPConfig.VelocidadBase * PvPConfig.Mapa.Biopelicula.MultiplicadorVelocidad
+						else PvPConfig.VelocidadBase
+					b.visX += localDirX * velMov * dt
+					b.visZ += localDirZ * velMov * dt
 					local errX = b.objX - b.visX
 					local errZ = b.objZ - b.visZ
 					if errX * errX + errZ * errZ > 144 then
@@ -349,11 +375,28 @@ function RenderizadorPvP.crear(localUserId: number)
 				b.escudo.Transparency = if b.protegido
 					then 0.55 + 0.15 * math.sin(ahora * 14)
 					else 1
+
+				local hayAura = b.buffAtaque or b.enToxina or b.enBiopelicula
+				if b.buffAtaque then
+					b.auraEstado.Color = COLOR_BUFF_ATP
+					b.auraEstado.Transparency = 0.45 + 0.15 * math.sin(ahora * 12)
+				elseif b.enToxina then
+					b.auraEstado.Color = COLOR_TOXINA
+					b.auraEstado.Transparency = if b.danoToxico
+						then 0.35 + 0.2 * math.sin(ahora * 16)
+						else 0.62
+				elseif b.enBiopelicula then
+					b.auraEstado.Color = COLOR_BIO_LENTO
+					b.auraEstado.Transparency = 0.58
+				else
+					b.auraEstado.Transparency = 1
+				end
 				b.etiqueta.Enabled = true
 
 				poner(b.cuerpo, b.visX, b.visZ, 1.4)
 				poner(b.nucleo, b.visX, b.visZ, 1.7)
 				poner(b.escudo, b.visX, b.visZ, if b.protegido then 1.1 else -40)
+				poner(b.auraEstado, b.visX, b.visZ, if hayAura then 1.0 else -40)
 
 				if uid == localUserId then
 					objetivoCamX = b.visX
@@ -368,9 +411,11 @@ function RenderizadorPvP.crear(localUserId: number)
 				b.cuerpo.Transparency = 1
 				b.nucleo.Transparency = 1
 				b.escudo.Transparency = 1
+				b.auraEstado.Transparency = 1
 				poner(b.cuerpo, b.objX, b.objZ, -40)
 				poner(b.nucleo, b.objX, b.objZ, -40)
 				poner(b.escudo, b.objX, b.objZ, -40)
+				poner(b.auraEstado, b.objX, b.objZ, -40)
 			end
 		end
 
@@ -415,7 +460,9 @@ function RenderizadorPvP.crear(localUserId: number)
 
 		local estado = estadoPartida
 			or (if enCombate then PvPConfig.Estados.Running else PvPConfig.Estados.Waiting)
+		local hayBacteriaLocal = (bacterias[localUserId] ~= nil)
 		local esVistaCombate = (estado == PvPConfig.Estados.Running)
+			or (estado == PvPConfig.Estados.Waiting and hayBacteriaLocal)
 		local objetivoY = if esVistaCombate
 			then PvPConfig.AlturaCamaraCombate
 			else PvPConfig.AlturaCamaraGeneral

@@ -15,6 +15,7 @@ local Sonido = require(carpetaShared:WaitForChild("Sonido"))
 
 local EntradaPvP = require(script.Parent:WaitForChild("EntradaPvP"))
 local RenderizadorPvP = require(script.Parent:WaitForChild("RenderizadorPvP"))
+local RenderizadorMapaPvP = require(script.Parent:WaitForChild("RenderizadorMapaPvP"))
 local InterfazPvP = require(script.Parent:WaitForChild("InterfazPvP"))
 
 local ControladorPvP = {}
@@ -22,6 +23,7 @@ local ControladorPvP = {}
 local activo = false
 local conexiones: { RBXScriptConnection } = {}
 local renderizadorActivo: any = nil
+local renderizadorMapaActivo: any = nil
 local interfazActiva: any = nil
 
 function ControladorPvP.iniciar()
@@ -38,9 +40,11 @@ function ControladorPvP.iniciar()
 
 	local entrada = EntradaPvP.crear(entradaRemoto)
 	local renderizador = RenderizadorPvP.crear(jugador.UserId)
+	local renderizadorMapa = RenderizadorMapaPvP.crear()
 	local interfaz = InterfazPvP.crear(jugador.UserId)
 
 	renderizadorActivo = renderizador
+	renderizadorMapaActivo = renderizadorMapa
 	interfazActiva = interfaz
 
 	local estadoActual = PvPConfig.Estados.Waiting
@@ -64,11 +68,14 @@ function ControladorPvP.iniciar()
 				end
 			end
 
-			if estadoActual ~= PvPConfig.Estados.Running then
+			if
+				estadoActual ~= PvPConfig.Estados.Running
+				and estadoActual ~= PvPConfig.Estados.Waiting
+			then
 				entrada.reiniciar()
 			end
 
-			if estadoActual == PvPConfig.Estados.Waiting then
+			if estadoActual == PvPConfig.Estados.Waiting and (payload.conectados or 0) == 0 then
 				renderizador.limpiar()
 				localVivo = false
 			elseif
@@ -107,6 +114,7 @@ function ControladorPvP.iniciar()
 				end
 			end
 			renderizador.aplicarSnapshot(snapshot)
+			renderizadorMapa.aplicarSnapshot(snapshot)
 			interfaz.actualizarSnapshot(snapshot)
 		end)
 	)
@@ -123,12 +131,16 @@ function ControladorPvP.iniciar()
 	table.insert(
 		conexiones,
 		RunService.RenderStepped:Connect(function(dt: number)
-			local puedeMoverse = (estadoActual == PvPConfig.Estados.Running)
+			local puedeMoverse = (
+				estadoActual == PvPConfig.Estados.Running
+				or estadoActual == PvPConfig.Estados.Waiting
+			)
 				and localParticipa
 				and localVivo
 			entrada.actualizar(puedeMoverse)
 			local dx, dz = entrada.obtenerDireccionLocal()
 			renderizador.dibujar(dt, dx, dz, puedeMoverse, estadoActual)
+			renderizadorMapa.actualizar(os.clock())
 		end)
 	)
 end
@@ -146,6 +158,10 @@ function ControladorPvP.detener()
 	if renderizadorActivo then
 		renderizadorActivo.destruir()
 		renderizadorActivo = nil
+	end
+	if renderizadorMapaActivo then
+		renderizadorMapaActivo.destruir()
+		renderizadorMapaActivo = nil
 	end
 	if interfazActiva then
 		interfazActiva.destruir()

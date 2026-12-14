@@ -255,7 +255,56 @@ function InterfazPvP.crear(localUserId: number)
 		Text = "",
 	}, panelFin) :: TextLabel
 
+	-- Leyenda compacta de elementos del mapa (arriba izquierda)
+	local panelLeyenda = crear("Frame", {
+		Size = UDim2.fromOffset(250, 92),
+		Position = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = Color3.fromRGB(12, 20, 30),
+		BackgroundTransparency = 0.25,
+		BorderSizePixel = 0,
+	}, gui) :: Frame
+	redondear(panelLeyenda, 10)
+
+	crear("TextLabel", {
+		Size = UDim2.new(1, -16, 1, -12),
+		Position = UDim2.fromOffset(8, 6),
+		BackgroundTransparency = 1,
+		Font = FUENTE,
+		TextSize = 12,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.fromRGB(205, 232, 232),
+		Text = "⚡ Núcleo ATP: +20% ataque (8s)\n💚 Nutriente: +20 vida\n🌀 Biopelícula: -20% velocidad\n☣️ Toxina: -4 vida/s tras 0.75s",
+	}, panelLeyenda)
+
+	-- Notificación breve de eventos ambientales / objetivos (auto-oculta)
+	local lblAlerta = crear("TextLabel", {
+		Size = UDim2.fromOffset(360, 34),
+		Position = UDim2.new(0.5, -180, 0, 108),
+		BackgroundColor3 = Color3.fromRGB(14, 24, 36),
+		BackgroundTransparency = 0.15,
+		Font = FUENTE,
+		TextSize = 15,
+		TextColor3 = Color3.fromRGB(255, 225, 110),
+		Text = "",
+		Visible = false,
+	}, gui) :: TextLabel
+	redondear(lblAlerta, 10)
+
 	local ultimoEstado: any = nil
+	local alertaHasta = 0
+	local ultimoCapturador: string? = nil
+	local estadoNucleoPrevio = "Disponible"
+	local estabaEnBio = false
+	local estabaEnTox = false
+	local estabaDanadoTox = false
+
+	local function mostrarAlerta(texto: string, color: Color3, duracion: number?)
+		lblAlerta.Text = texto
+		lblAlerta.TextColor3 = color
+		lblAlerta.Visible = true
+		alertaHasta = os.clock() + (duracion or 2.4)
+	end
 
 	local api = {}
 
@@ -265,7 +314,7 @@ function InterfazPvP.crear(localUserId: number)
 
 		if est == Estados.Waiting then
 			lblEstado.Text = string.format(
-				"ESPERANDO JUGADORES (%d/%d)",
+				"ESPERANDO JUGADORES (%d/%d) · PRÁCTICA",
 				payload.conectados or 0,
 				payload.minJugadores or PvPConfig.MinJugadores
 			)
@@ -381,9 +430,52 @@ function InterfazPvP.crear(localUserId: number)
 				else Color3.fromRGB(255, 90, 110)
 
 			lblVida.Text = string.format("%d / %d", localData.v, localData.vm)
-			local proteccionTag = if localData.p then "  ·  🛡️ PROTEGIDO" else ""
+			local tags = {}
+			if localData.p then
+				table.insert(tags, "🛡️ PROTEGIDO")
+			end
+			if localData.ba then
+				table.insert(tags, string.format("⚡ +20%% ATQ %.0fs", localData.br or 0))
+			end
+			if localData.bp then
+				table.insert(tags, "🌀 LENTO -20%")
+			end
+			if localData.tx then
+				table.insert(tags, if localData.ta then "☣️ DAÑO TÓXICO" else "☣️ TOXINA")
+			end
+			local sufijoTags = if #tags > 0 then "  ·  " .. table.concat(tags, " · ") else ""
 			lblStats.Text =
-				string.format("☠ %d   ·   💀 %d%s", localData.k, localData.d, proteccionTag)
+				string.format("☠ %d   ·   💀 %d%s", localData.k, localData.d, sufijoTags)
+
+			-- Avisos breves reactivos de objetivos y terreno
+			if localData.cur then
+				mostrarAlerta(
+					"💚 +20 VIDA (Reservorio de nutrientes)",
+					Color3.fromRGB(125, 255, 130),
+					2.0
+				)
+			elseif localData.tx and not estabaEnTox then
+				mostrarAlerta(
+					"☣️ ZONA TÓXICA · Sal antes de 0.75 s",
+					Color3.fromRGB(255, 110, 155),
+					2.2
+				)
+			elseif localData.ta and not estabaDanadoTox then
+				mostrarAlerta(
+					"☣️ ¡RECIBIENDO DAÑO TÓXICO!",
+					Color3.fromRGB(255, 75, 115),
+					2.0
+				)
+			elseif localData.bp and not estabaEnBio then
+				mostrarAlerta(
+					"🌀 BIOPELÍCULA · Velocidad -20%",
+					Color3.fromRGB(90, 235, 220),
+					2.0
+				)
+			end
+			estabaEnBio = localData.bp == true
+			estabaEnTox = localData.tx == true
+			estabaDanadoTox = localData.ta == true
 
 			if not localData.a and ultimoEstado and ultimoEstado.estado == Estados.Running then
 				lblReaparicion.Text =
@@ -395,6 +487,42 @@ function InterfazPvP.crear(localUserId: number)
 		else
 			panelJugador.Visible = false
 			lblReaparicion.Visible = false
+			estabaEnBio = false
+			estabaEnTox = false
+			estabaDanadoTox = false
+		end
+
+		-- Alerta global cuando alguien captura el NucleoATP
+		local mapa = snapshot.m
+		if mapa and mapa.n then
+			local nuc = mapa.n
+			if
+				nuc.e == "Enfriamiento"
+				and estadoNucleoPrevio ~= "Enfriamiento"
+				and nuc.u
+				and nuc.u ~= ""
+			then
+				ultimoCapturador = nuc.u
+				mostrarAlerta(
+					string.format(
+						"⚡ %s capturó el Núcleo ATP (+20%% ataque)",
+						ultimoCapturador :: string
+					),
+					Color3.fromRGB(255, 225, 95),
+					2.8
+				)
+			elseif nuc.e == "Disponible" and estadoNucleoPrevio == "Enfriamiento" then
+				mostrarAlerta(
+					"⚡ ¡Núcleo ATP disponible en el centro!",
+					Color3.fromRGB(115, 255, 225),
+					2.4
+				)
+			end
+			estadoNucleoPrevio = nuc.e
+		end
+
+		if lblAlerta.Visible and os.clock() >= alertaHasta then
+			lblAlerta.Visible = false
 		end
 	end
 
