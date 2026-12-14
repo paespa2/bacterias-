@@ -29,6 +29,12 @@ export type Participante = {
 	ultimaEntrada: number,
 	ventanaInicio: number,
 	entradasEnVentana: number,
+	buffAtaqueHasta: number,
+	enBiopelicula: boolean,
+	enToxina: boolean,
+	danoToxicoActivo: boolean,
+	tiempoEnToxina: number,
+	ultimaCuracionEn: number,
 }
 
 local function esNumeroFinito(v: any): boolean
@@ -105,6 +111,7 @@ end
 ]]
 function MovimientoPvP.avanzar(participantes: { [number]: Participante }, dt: number, ahora: number)
 	local velocidad = PvPConfig.VelocidadBase
+	local multBio = PvPConfig.Mapa.Biopelicula.MultiplicadorVelocidad
 	for _, p in pairs(participantes) do
 		if p.vivo then
 			if ahora - p.ultimaEntrada > PvPConfig.TimeoutEntrada then
@@ -112,8 +119,9 @@ function MovimientoPvP.avanzar(participantes: { [number]: Participante }, dt: nu
 				p.dirZ = 0
 			end
 			if p.dirX ~= 0 or p.dirZ ~= 0 then
-				local nx = p.x + p.dirX * velocidad * dt
-				local nz = p.z + p.dirZ * velocidad * dt
+				local velEfectiva = if p.enBiopelicula then velocidad * multBio else velocidad
+				local nx = p.x + p.dirX * velEfectiva * dt
+				local nz = p.z + p.dirZ * velEfectiva * dt
 				p.x, p.z = MovimientoPvP.limitarEnArena(nx, nz)
 			end
 		else
@@ -125,16 +133,20 @@ end
 
 --[[
 	Elige una posición de reaparición válida dentro de la arena maximizando la distancia
-	al enemigo vivo más cercano (con preferencia sobre DistanciaMinSpawnEnemigo).
+	al enemigo vivo más cercano y evitando zonas peligrosas si se proporciona filtro.
 ]]
 function MovimientoPvP.elegirPosicionReaparicion(
 	participantes: { [number]: Participante },
-	excluirUserId: number
+	excluirUserId: number,
+	esPosSeguraFn: ((number, number) -> boolean)?
 ): (number, number)
 	local radioMax = math.max(10, PvPConfig.RadioArena - PvPConfig.MargenSpawn)
-	local mejorX = 0
+	local mejorX = PvPConfig.RadioSpawnInicial
 	local mejorZ = 0
 	local mejorDistSq = -1
+	local respaldoX = mejorX
+	local respaldoZ = mejorZ
+	local respaldoDistSq = -1
 
 	local candidatos = 16
 	for i = 1, candidatos do
@@ -142,6 +154,7 @@ function MovimientoPvP.elegirPosicionReaparicion(
 		local r = radioMax * (0.45 + 0.45 * ((i % 2) * 0.7 + 0.3))
 		local cx = math.cos(ang) * r
 		local cz = math.sin(ang) * r
+		local segura = if esPosSeguraFn then esPosSeguraFn(cx, cz) else true
 
 		local minDistSq = math.huge
 		local hayEnemigosVivos = false
@@ -158,17 +171,29 @@ function MovimientoPvP.elegirPosicionReaparicion(
 		end
 
 		if not hayEnemigosVivos then
-			return cx, cz
-		end
-
-		if minDistSq > mejorDistSq then
-			mejorDistSq = minDistSq
-			mejorX = cx
-			mejorZ = cz
+			if segura then
+				return cx, cz
+			end
+			respaldoX = cx
+			respaldoZ = cz
+		else
+			if minDistSq > respaldoDistSq then
+				respaldoDistSq = minDistSq
+				respaldoX = cx
+				respaldoZ = cz
+			end
+			if segura and minDistSq > mejorDistSq then
+				mejorDistSq = minDistSq
+				mejorX = cx
+				mejorZ = cz
+			end
 		end
 	end
 
-	return mejorX, mejorZ
+	if mejorDistSq >= 0 then
+		return mejorX, mejorZ
+	end
+	return respaldoX, respaldoZ
 end
 
 return MovimientoPvP

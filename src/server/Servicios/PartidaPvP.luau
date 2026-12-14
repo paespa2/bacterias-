@@ -166,6 +166,21 @@ function PartidaPvP.crearControlador(
 		enviarSnapshotFn(SimulacionPvP.construirSnapshot(ctx.sim, ctx.reloj, restante))
 	end
 
+	local function prepararPracticaSolitaria()
+		ctx.esParticipante = {}
+		if #ctx.conectados == 1 then
+			local j = ctx.conectados[1]
+			ctx.esParticipante[j.userId] = true
+			SimulacionPvP.prepararParticipantes(
+				ctx.sim,
+				{ { userId = j.userId, nombre = j.nombre } },
+				ctx.reloj
+			)
+		else
+			ctx.sim = SimulacionPvP.crearEstado()
+		end
+	end
+
 	local api = {}
 
 	function api.registrarJugador(userId: number, nombre: string, playerObj: Player?)
@@ -179,6 +194,11 @@ function PartidaPvP.crearControlador(
 			or (ctx.estado == Estados.Countdown and #ctx.conectados <= PvPConfig.MaxJugadores)
 		then
 			iniciarCuentaRegresiva(ctx)
+			estadoSucio = true
+			snapshotSucio = true
+		elseif ctx.estado == Estados.Waiting and #ctx.conectados == 1 then
+			-- Con 1 solo jugador permanece en Waiting (sin iniciar ronda), pero con su bacteria activa
+			prepararPracticaSolitaria()
 			estadoSucio = true
 			snapshotSucio = true
 		else
@@ -211,6 +231,9 @@ function PartidaPvP.crearControlador(
 		if ctx.estado == Estados.Countdown then
 			if activos < PvPConfig.MinJugadores then
 				volverAEsperar(ctx)
+				if #ctx.conectados == 1 then
+					prepararPracticaSolitaria()
+				end
 			end
 			estadoSucio = true
 			snapshotSucio = true
@@ -228,7 +251,7 @@ function PartidaPvP.crearControlador(
 	end
 
 	function api.recibirEntrada(userId: number, dx: any, dz: any): (boolean, string?)
-		if ctx.estado ~= Estados.Running then
+		if ctx.estado ~= Estados.Running and ctx.estado ~= Estados.Waiting then
 			return false, "fuera_de_ronda"
 		end
 		if not ctx.esParticipante[userId] then
@@ -247,11 +270,28 @@ function PartidaPvP.crearControlador(
 				iniciarCuentaRegresiva(ctx)
 				estadoSucio = true
 				snapshotSucio = true
+			elseif #ctx.conectados == 1 then
+				if SimulacionPvP.contarParticipantes(ctx.sim) == 0 then
+					prepararPracticaSolitaria()
+					estadoSucio = true
+					snapshotSucio = true
+				end
+				ctx.acumulador += dtSeguro
+				local pasos = 0
+				while ctx.acumulador >= PvPConfig.PasoFijo and pasos < PvPConfig.MaxPasosPorFrame do
+					SimulacionPvP.pasoFijo(ctx.sim, PvPConfig.PasoFijo, ctx.reloj)
+					ctx.acumulador -= PvPConfig.PasoFijo
+					pasos += 1
+				end
 			end
 		elseif ctx.estado == Estados.Countdown then
 			if SimulacionPvP.contarParticipantes(ctx.sim) < PvPConfig.MinJugadores then
 				volverAEsperar(ctx)
+				if #ctx.conectados == 1 then
+					prepararPracticaSolitaria()
+				end
 				estadoSucio = true
+				snapshotSucio = true
 			elseif ctx.tiempoFase >= PvPConfig.DuracionCuentaRegresiva then
 				ctx.estado = Estados.Running
 				ctx.inicioFase = ctx.reloj
@@ -279,6 +319,8 @@ function PartidaPvP.crearControlador(
 				volverAEsperar(ctx)
 				if #ctx.conectados >= PvPConfig.MinJugadores then
 					iniciarCuentaRegresiva(ctx)
+				elseif #ctx.conectados == 1 then
+					prepararPracticaSolitaria()
 				end
 				estadoSucio = true
 				snapshotSucio = true
@@ -290,10 +332,11 @@ function PartidaPvP.crearControlador(
 			emitirEstado(nil)
 		end
 
+		local hayPractica = (ctx.estado == Estados.Waiting and #ctx.conectados == 1)
 		if
 			snapshotSucio
 			or (
-				(ctx.estado == Estados.Running or ctx.estado == Estados.Countdown)
+				(ctx.estado == Estados.Running or ctx.estado == Estados.Countdown or hayPractica)
 				and ctx.reloj - ctx.ultimoSnapshot >= PvPConfig.IntervaloSnapshot
 			)
 		then

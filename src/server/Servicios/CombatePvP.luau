@@ -29,6 +29,7 @@ export type EstadoSim = {
 	participantes: { [number]: Participante },
 	proyectiles: { Proyectil },
 	proximoIdProyectil: number,
+	mapa: any,
 }
 
 --[[
@@ -115,10 +116,15 @@ function CombatePvP.eliminarProyectilesDe(estadoSim: EstadoSim, userId: number)
 	end
 end
 
-local function procesarReapariciones(participantes: { [number]: Participante }, ahora: number)
+local function procesarReapariciones(
+	participantes: { [number]: Participante },
+	ahora: number,
+	esPosSeguraFn: ((number, number) -> boolean)?
+)
 	for uid, p in pairs(participantes) do
 		if not p.vivo and p.reapareceEn and ahora >= p.reapareceEn then
-			local rx, rz = MovimientoPvP.elegirPosicionReaparicion(participantes, uid)
+			local rx, rz =
+				MovimientoPvP.elegirPosicionReaparicion(participantes, uid, esPosSeguraFn)
 			p.x = rx
 			p.z = rz
 			p.dirX = 0
@@ -128,15 +134,25 @@ local function procesarReapariciones(participantes: { [number]: Participante }, 
 			p.reapareceEn = nil
 			p.protegidoHasta = ahora + PvPConfig.DuracionProteccion
 			p.ultimoDisparo = ahora
+			p.buffAtaqueHasta = 0
+			p.enBiopelicula = false
+			p.enToxina = false
+			p.danoToxicoActivo = false
+			p.tiempoEnToxina = 0
 		end
 	end
 end
 
 local function procesarAtaquesAutomaticos(estadoSim: EstadoSim, ahora: number)
 	local cfg = PvPConfig.Combate
-	local intervalo = 1 / cfg.Cadencia
+	local multBuff = PvPConfig.Mapa.NucleoATP.MultiplicadorCadencia
 
 	for _, atacante in pairs(estadoSim.participantes) do
+		local cadenciaEfectiva = if ahora < atacante.buffAtaqueHasta
+			then cfg.Cadencia * multBuff
+			else cfg.Cadencia
+		local intervalo = 1 / cadenciaEfectiva
+
 		if atacante.vivo and ahora - atacante.ultimoDisparo >= intervalo then
 			local objetivo = buscarEnemigoMasCercano(estadoSim.participantes, atacante, cfg.Alcance)
 			if objetivo then
@@ -184,6 +200,11 @@ local function aplicarImpacto(
 		objetivo.dirZ = 0
 		objetivo.muertes += 1
 		objetivo.reapareceEn = ahora + PvPConfig.TiempoReaparicion
+		objetivo.buffAtaqueHasta = 0
+		objetivo.enBiopelicula = false
+		objetivo.enToxina = false
+		objetivo.danoToxicoActivo = false
+		objetivo.tiempoEnToxina = 0
 		CombatePvP.eliminarProyectilesDe(estadoSim, objetivo.userId)
 
 		local atacante = estadoSim.participantes[proyectil.ownerId]
@@ -247,8 +268,13 @@ end
 --[[
 	Ejecuta un paso de combate autoritativo: reapariciones, disparo automático y proyectiles.
 ]]
-function CombatePvP.actualizar(estadoSim: EstadoSim, dt: number, ahora: number)
-	procesarReapariciones(estadoSim.participantes, ahora)
+function CombatePvP.actualizar(
+	estadoSim: EstadoSim,
+	dt: number,
+	ahora: number,
+	esPosSeguraFn: ((number, number) -> boolean)?
+)
+	procesarReapariciones(estadoSim.participantes, ahora, esPosSeguraFn)
 	procesarAtaquesAutomaticos(estadoSim, ahora)
 	avanzarProyectiles(estadoSim, dt, ahora)
 end

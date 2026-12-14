@@ -1,7 +1,7 @@
 --[[
 	SimulacionPvP.luau
-	Contiene las tablas de estado autoritativo de la arena PvP,
-	construye snapshots compactos para los clientes y calcula la clasificación.
+	Contiene las tablas de estado autoritativo de la arena PvP, integra
+	InteraccionMapaPvP, construye snapshots compactos y calcula la clasificación.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
 local MovimientoPvP = require(script.Parent:WaitForChild("MovimientoPvP"))
 local CombatePvP = require(script.Parent:WaitForChild("CombatePvP"))
+local InteraccionMapaPvP = require(script.Parent:WaitForChild("InteraccionMapaPvP"))
 
 local SimulacionPvP = {}
 
@@ -41,6 +42,12 @@ export type SnapshotJugador = {
 	a: boolean,
 	p: boolean,
 	r: number,
+	ba: boolean,
+	br: number,
+	bp: boolean,
+	tx: boolean,
+	ta: boolean,
+	cur: boolean,
 }
 
 export type SnapshotProyectil = {
@@ -56,6 +63,16 @@ export type Snapshot = {
 	t: number,
 	j: { SnapshotJugador },
 	p: { SnapshotProyectil },
+	m: {
+		n: {
+			e: string,
+			p: number,
+			c: number?,
+			u: string?,
+			cd: number,
+		},
+		r: { { id: number, d: boolean, cd: number } },
+	},
 }
 
 local function redondear(valor: number): number
@@ -67,11 +84,13 @@ function SimulacionPvP.crearEstado(): EstadoSim
 		participantes = {},
 		proyectiles = {},
 		proximoIdProyectil = 1,
+		mapa = InteraccionMapaPvP.crearEstadoMapa(),
 	}
 end
 
 --[[
-	Inicializa los participantes en posiciones iniciales separadas dentro de la arena.
+	Inicializa los participantes en posiciones iniciales separadas dentro de la arena
+	y reinicia el estado del núcleo central y de los reservorios de nutrientes.
 ]]
 function SimulacionPvP.prepararParticipantes(
 	estadoSim: EstadoSim,
@@ -81,6 +100,7 @@ function SimulacionPvP.prepararParticipantes(
 	estadoSim.participantes = {}
 	estadoSim.proyectiles = {}
 	estadoSim.proximoIdProyectil = 1
+	estadoSim.mapa = InteraccionMapaPvP.crearEstadoMapa()
 
 	local total = #jugadores
 	local radioSpawn = PvPConfig.RadioSpawnInicial
@@ -109,6 +129,12 @@ function SimulacionPvP.prepararParticipantes(
 			ultimaEntrada = ahora,
 			ventanaInicio = ahora,
 			entradasEnVentana = 0,
+			buffAtaqueHasta = 0,
+			enBiopelicula = false,
+			enToxina = false,
+			danoToxicoActivo = false,
+			tiempoEnToxina = 0,
+			ultimaCuracionEn = -10,
 		}
 	end
 end
@@ -145,8 +171,9 @@ function SimulacionPvP.recibirEntrada(
 end
 
 function SimulacionPvP.pasoFijo(estadoSim: EstadoSim, dt: number, ahora: number)
+	InteraccionMapaPvP.actualizar(estadoSim, estadoSim.mapa, dt, ahora)
 	MovimientoPvP.avanzar(estadoSim.participantes, dt, ahora)
-	CombatePvP.actualizar(estadoSim, dt, ahora)
+	CombatePvP.actualizar(estadoSim, dt, ahora, InteraccionMapaPvP.esPosicionSeguraSpawn)
 end
 
 function SimulacionPvP.construirSnapshot(
@@ -160,6 +187,7 @@ function SimulacionPvP.construirSnapshot(
 		if not p.vivo and p.reapareceEn then
 			restanteRespawn = math.max(0, redondear(p.reapareceEn - ahora))
 		end
+		local buffActivo = p.vivo and ahora < p.buffAtaqueHasta
 		table.insert(listaJugadores, {
 			id = p.userId,
 			n = p.nombre,
@@ -173,6 +201,12 @@ function SimulacionPvP.construirSnapshot(
 			a = p.vivo,
 			p = p.vivo and ahora < p.protegidoHasta,
 			r = restanteRespawn,
+			ba = buffActivo,
+			br = if buffActivo then redondear(p.buffAtaqueHasta - ahora) else 0,
+			bp = p.enBiopelicula == true,
+			tx = p.enToxina == true,
+			ta = p.danoToxicoActivo == true,
+			cur = (ahora - p.ultimaCuracionEn) <= 0.4,
 		})
 	end
 
@@ -198,10 +232,33 @@ function SimulacionPvP.construirSnapshot(
 		})
 	end
 
+	local mapa = estadoSim.mapa :: InteraccionMapaPvP.EstadoMapa
+	local nucleo = mapa.nucleo
+	local listaReservorios = {}
+	for _, nodo in ipairs(mapa.reservorios) do
+		table.insert(listaReservorios, {
+			id = nodo.id,
+			d = nodo.disponible,
+			cd = if nodo.disponible then 0 else math.max(0, math.ceil(nodo.reapareceEn - ahora)),
+		})
+	end
+
 	return {
 		t = math.max(0, math.ceil(tiempoRestante)),
 		j = listaJugadores,
 		p = listaProyectiles,
+		m = {
+			n = {
+				e = nucleo.estado,
+				p = redondear(
+					math.clamp(nucleo.progreso / PvPConfig.Mapa.NucleoATP.TiempoCaptura, 0, 1)
+				),
+				c = nucleo.capturandoId,
+				u = nucleo.ultimoCapturadorNombre,
+				cd = math.max(0, math.ceil(nucleo.disponibleEn - ahora)),
+			},
+			r = listaReservorios,
+		},
 	}
 end
 
