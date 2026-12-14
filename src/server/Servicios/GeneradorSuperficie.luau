@@ -1,8 +1,8 @@
 --[[
 	GeneradorSuperficie.luau
-	Construye la placa de Petri (base, borde multicapa con anillo límite segmentado,
-	superficie de agar con cuatro regiones diferenciadas, patrones orgánicos,
-	marcadores de spawn y ambientación exterior microscópica).
+	Construye la placa de Petri bioluminiscente: fondo abisal azul oscuro,
+	base de laboratorio, superficie de agar oscura de alto contraste, borde multicapa,
+	anillos de escala microscópica, marcadores de spawn y partículas exteriores.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +24,7 @@ export type CarpetasArena = {
 	Microburbujas: Folder,
 	Ambientacion: Folder,
 	MarcadoresSpawn: Folder,
+	Objetivos: Folder,
 }
 
 local function crearParteDecorativa(
@@ -83,14 +84,14 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 	local radio = PvPConfig.RadioArena
 	local diamPlaca = radio * 2 + 8 -- 388 studs
 
-	-- Fondo microscópico azul oscuro y base de laboratorio
+	-- Fondo oscuro microscópico azul profundo
 	crearParteDecorativa(
 		carpetas.Base,
 		"FondoOscuro",
 		Enum.PartType.Block,
 		Vector3.new(3000, 1, 3000),
 		CFrame.new(0, -10, 0),
-		Color3.fromRGB(9, 17, 30),
+		Color3.fromRGB(6, 11, 20),
 		Enum.Material.SmoothPlastic,
 		0
 	)
@@ -100,11 +101,11 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		0,
 		-4.8,
 		0,
-		diamPlaca + 46,
+		diamPlaca + 48,
 		1.2,
-		Color3.fromRGB(5, 10, 19),
+		Color3.fromRGB(3, 6, 12),
 		Enum.Material.SmoothPlastic,
-		0.2
+		0.15
 	)
 	crearDisco(
 		carpetas.Base,
@@ -114,12 +115,12 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		0,
 		diamPlaca + 28,
 		2.2,
-		Color3.fromRGB(16, 40, 52),
+		Color3.fromRGB(11, 25, 38),
 		Enum.Material.SmoothPlastic,
 		0
 	)
 
-	-- Superficie principal de agar (marfil/verde pálido suave sin sobreexposición)
+	-- Agar oscuro bioluminiscente (las bacterias y objetivos resaltan con máximo contraste)
 	crearDisco(
 		carpetas.Superficie,
 		"PlacaAgar",
@@ -128,64 +129,29 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		0,
 		diamPlaca,
 		2.0,
-		Color3.fromRGB(182, 206, 198),
+		Color3.fromRGB(16, 36, 52),
 		Enum.Material.SmoothPlastic,
 		0
 	)
-
-	-- Cuatro regiones visuales diferenciadas en sus cuadrantes (sin cruzar spawns)
-	local regiones = {
-		{
-			nombre = "Region_Bacilos",
-			x = 92,
-			z = -92,
-			diam = 158,
-			color = Color3.fromRGB(134, 198, 176),
-		},
-		{
-			nombre = "Region_Biofilm",
-			x = -92,
-			z = -92,
-			diam = 158,
-			color = Color3.fromRGB(118, 184, 194),
-		},
-		{
-			nombre = "Region_Nutrientes",
-			x = -92,
-			z = 92,
-			diam = 158,
-			color = Color3.fromRGB(164, 206, 146),
-		},
-		{
-			nombre = "Region_Cocos",
-			x = 92,
-			z = 92,
-			diam = 158,
-			color = Color3.fromRGB(178, 160, 198),
-		},
-	}
-
-	for _, reg in ipairs(regiones) do
-		crearDisco(
-			carpetas.Superficie,
-			reg.nombre,
-			reg.x,
-			0.025,
-			reg.z,
-			reg.diam,
-			0.03,
-			reg.color,
-			Enum.Material.SmoothPlastic,
-			0.62
-		)
-	end
+	-- Estrato central sutil para guiar la vista hacia el núcleo ATP
+	crearDisco(
+		carpetas.Superficie,
+		"EstratoCentral",
+		0,
+		0.01,
+		0,
+		148,
+		0.03,
+		Color3.fromRGB(22, 48, 66),
+		Enum.Material.SmoothPlastic,
+		0.35
+	)
 end
 
 local function construirBorde(carpetas: CarpetasArena)
 	local radio = PvPConfig.RadioArena
 	local diamExterior = radio * 2 + 30 -- 410 studs
 
-	-- Capas del borde exterior de la placa de Petri
 	crearDisco(
 		carpetas.Borde,
 		"AnilloExteriorOscuro",
@@ -194,7 +160,7 @@ local function construirBorde(carpetas: CarpetasArena)
 		0,
 		diamExterior,
 		2.4,
-		Color3.fromRGB(20, 48, 60),
+		Color3.fromRGB(12, 30, 44),
 		Enum.Material.SmoothPlastic,
 		0
 	)
@@ -206,15 +172,15 @@ local function construirBorde(carpetas: CarpetasArena)
 		0,
 		diamExterior - 10,
 		2.1,
-		Color3.fromRGB(48, 134, 138),
+		Color3.fromRGB(24, 82, 94),
 		Enum.Material.SmoothPlastic,
 		0
 	)
 
-	-- Anillo límite jugable hueco en R = 190 construido con 16 arcos perimetrales
-	local segmentos = 16
+	-- Límite jugable hueco en R = 190 (24 arcos cian luminosos)
+	local segmentos = 24
 	local radioArco = radio
-	local largoSeg = 2 * radioArco * math.sin(math.pi / segmentos) + 0.8
+	local largoSeg = 2 * radioArco * math.sin(math.pi / segmentos) + 0.6
 	for i = 1, segmentos do
 		local ang = ((i - 1) / segmentos) * math.pi * 2
 		local x = math.cos(ang) * radioArco
@@ -223,15 +189,15 @@ local function construirBorde(carpetas: CarpetasArena)
 			carpetas.Borde,
 			"BordeLimite_" .. tostring(i),
 			Enum.PartType.Block,
-			Vector3.new(1.5, 0.35, largoSeg),
+			Vector3.new(1.4, 0.35, largoSeg),
 			CFrame.new(x, 0.12, z) * CFrame.Angles(0, -ang, 0),
-			Color3.fromRGB(72, 210, 202),
+			Color3.fromRGB(56, 212, 224),
 			Enum.Material.Neon,
-			0.4
+			0.25
 		)
 	end
 
-	-- 8 marcas de calibración de microscopio en el borde exterior
+	-- 8 marcas cardinales/diagonales de calibración microscópica
 	local radioMarcas = radio + 9.5
 	for i = 1, 8 do
 		local ang = ((i - 1) / 8) * math.pi * 2
@@ -239,70 +205,82 @@ local function construirBorde(carpetas: CarpetasArena)
 		local z = math.sin(ang) * radioMarcas
 		local esCardinal = (i % 2 == 1)
 		local largo = if esCardinal then 10 else 6
-		local ancho = if esCardinal then 2.4 else 1.5
+		local ancho = if esCardinal then 2.2 else 1.4
 		crearParteDecorativa(
 			carpetas.Borde,
 			"MarcaBorde_" .. tostring(i),
 			Enum.PartType.Block,
 			Vector3.new(largo, 0.35, ancho),
 			CFrame.new(x, 0.18, z) * CFrame.Angles(0, -ang, 0),
-			if esCardinal then Color3.fromRGB(115, 240, 232) else Color3.fromRGB(70, 175, 178),
+			if esCardinal then Color3.fromRGB(92, 238, 240) else Color3.fromRGB(45, 140, 152),
 			Enum.Material.Neon,
-			if esCardinal then 0.2 else 0.45
+			if esCardinal then 0.15 else 0.4
 		)
 	end
 end
 
 local function construirPatrones(carpetas: CarpetasArena)
-	local rng = Random.new(202612141)
+	local rng = Random.new(202612145)
 
-	-- Anillos concéntricos sutiles de escala microscópica (10 arcos discontinuos cada uno)
-	local radiosAnillo = { 60, 125 }
-	local segs = 10
+	-- Anillos concéntricos sutiles de lectura táctica (radio spawns 60 y anillo medio 122)
+	local radiosAnillo = { 60, 122 }
+	local segs = 12
 	for rIdx, rad in ipairs(radiosAnillo) do
-		local largo = (2 * rad * math.pi / segs) * 0.5
+		local largo = (2 * rad * math.pi / segs) * 0.42
 		for i = 1, segs do
-			local ang = ((i - 1) / segs) * math.pi * 2 + rIdx * 0.2
+			local ang = ((i - 1) / segs) * math.pi * 2 + rIdx * 0.25
 			crearParteDecorativa(
 				carpetas.Patrones,
 				string.format("TrazoAnillo_%d_%d", rIdx, i),
 				Enum.PartType.Block,
-				Vector3.new(0.7, 0.04, largo),
-				CFrame.new(math.cos(ang) * rad, 0.04, math.sin(ang) * rad)
+				Vector3.new(0.6, 0.03, largo),
+				CFrame.new(math.cos(ang) * rad, 0.03, math.sin(ang) * rad)
 					* CFrame.Angles(0, -ang, 0),
-				Color3.fromRGB(130, 178, 170),
+				Color3.fromRGB(40, 96, 114),
 				Enum.Material.SmoothPlastic,
-				0.55
+				0.48
 			)
 		end
 	end
 
-	-- Manchas orgánicas de agar distribuidas de forma determinista
+	-- 4 rutas visuales sutiles desde los spawns hacia el núcleo central
+	for i = 1, 4 do
+		local ang = ((i - 1) / 4) * math.pi * 2
+		local rMid = 38
+		crearParteDecorativa(
+			carpetas.Patrones,
+			"RutaCentral_" .. tostring(i),
+			Enum.PartType.Block,
+			Vector3.new(24, 0.03, 2.2),
+			CFrame.new(math.cos(ang) * rMid, 0.025, math.sin(ang) * rMid)
+				* CFrame.Angles(0, -ang, 0),
+			Color3.fromRGB(28, 72, 92),
+			Enum.Material.SmoothPlastic,
+			0.45
+		)
+	end
+
+	-- Manchas celulares discretas de textura orgánica en el agar
 	local paletaManchas = {
-		Color3.fromRGB(142, 194, 178),
-		Color3.fromRGB(156, 200, 158),
-		Color3.fromRGB(128, 184, 190),
-		Color3.fromRGB(204, 218, 204),
-		Color3.fromRGB(172, 164, 196),
+		Color3.fromRGB(20, 48, 66),
+		Color3.fromRGB(22, 54, 68),
+		Color3.fromRGB(18, 44, 62),
 	}
-	for i = 1, 12 do
+	for i = 1, 10 do
 		local ang = rng:NextNumber(0, math.pi * 2)
-		local r = rng:NextNumber(25, PvPConfig.RadioArena - 24)
-		local x = math.cos(ang) * r
-		local z = math.sin(ang) * r
-		local diam = rng:NextNumber(16, 36)
-		local color = paletaManchas[(i % #paletaManchas) + 1]
+		local r = rng:NextNumber(30, PvPConfig.RadioArena - 30)
+		local diam = rng:NextNumber(14, 28)
 		crearDisco(
 			carpetas.Patrones,
-			"ManchaAgar_" .. tostring(i),
-			x,
-			0.035,
-			z,
+			"CeldaAgar_" .. tostring(i),
+			math.cos(ang) * r,
+			0.02,
+			math.sin(ang) * r,
 			diam,
 			0.03,
-			color,
+			paletaManchas[(i % #paletaManchas) + 1],
 			Enum.Material.SmoothPlastic,
-			rng:NextNumber(0.55, 0.72)
+			0.45
 		)
 	end
 end
@@ -321,21 +299,21 @@ local function construirMarcadoresSpawn(carpetas: CarpetasArena)
 			carpetas.MarcadoresSpawn,
 			"SpawnAnillo_" .. tostring(i),
 			sp.x,
-			0.05,
+			0.04,
 			sp.z,
-			18,
+			16,
 			0.04,
 			sp.color,
 			Enum.Material.SmoothPlastic,
-			0.55
+			0.68
 		)
 		crearDisco(
 			carpetas.MarcadoresSpawn,
 			"SpawnNucleo_" .. tostring(i),
 			sp.x,
-			0.07,
+			0.06,
 			sp.z,
-			6,
+			5.5,
 			0.04,
 			sp.color,
 			Enum.Material.Neon,
@@ -345,41 +323,37 @@ local function construirMarcadoresSpawn(carpetas: CarpetasArena)
 end
 
 local function construirAmbientacionExterior(carpetas: CarpetasArena)
-	local rng = Random.new(202612142)
+	local rng = Random.new(202612146)
 
-	-- Anillo halo sutil alrededor de la placa sobre el fondo azul oscuro
 	crearDisco(
 		carpetas.Ambientacion,
 		"HaloMicroscopio",
 		0,
 		-8.8,
 		0,
-		PvPConfig.RadioArena * 2 + 125,
+		PvPConfig.RadioArena * 2 + 128,
 		0.4,
-		Color3.fromRGB(16, 48, 66),
+		Color3.fromRGB(12, 34, 52),
 		Enum.Material.SmoothPlastic,
-		0.5
+		0.45
 	)
 
-	-- Partículas bokeh y puntos luminosos suaves en el fondo microscópico exterior
 	for i = 1, 14 do
 		local ang = ((i - 1) / 14) * math.pi * 2 + rng:NextNumber(-0.18, 0.18)
-		local r = rng:NextNumber(PvPConfig.RadioArena + 36, PvPConfig.RadioArena + 150)
-		local x = math.cos(ang) * r
-		local z = math.sin(ang) * r
+		local r = rng:NextNumber(PvPConfig.RadioArena + 36, PvPConfig.RadioArena + 155)
 		local esLuminoso = (i % 3 == 0)
-		local diam = if esLuminoso then rng:NextNumber(4, 7) else rng:NextNumber(14, 30)
+		local diam = if esLuminoso then rng:NextNumber(3.5, 6) else rng:NextNumber(14, 30)
 		crearDisco(
 			carpetas.Ambientacion,
 			"FondoParticula_" .. tostring(i),
-			x,
+			math.cos(ang) * r,
 			rng:NextNumber(-7.5, -5.2),
-			z,
+			math.sin(ang) * r,
 			diam,
 			0.35,
-			if esLuminoso then Color3.fromRGB(70, 205, 198) else Color3.fromRGB(22, 62, 82),
+			if esLuminoso then Color3.fromRGB(56, 204, 216) else Color3.fromRGB(16, 46, 68),
 			if esLuminoso then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-			if esLuminoso then 0.35 else 0.55
+			if esLuminoso then 0.3 else 0.55
 		)
 	end
 end

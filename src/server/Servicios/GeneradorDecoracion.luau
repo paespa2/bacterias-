@@ -1,7 +1,7 @@
 --[[
 	GeneradorDecoracion.luau
-	Genera filamentos orgánicos curvos/segmentados, nutrientes luminosos,
-	microcristales y microburbujas translúcidas de forma determinista.
+	Genera redes de filamentos orgánicos (concentrados en Región B Bosque de biopelícula),
+	partículas de nutrientes ambientales y microburbujas celulares.
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +19,7 @@ local function estaCercaDeSpawn(x: number, z: number): boolean
 		{ x = -r, z = 0 },
 		{ x = 0, z = r },
 		{ x = 0, z = -r },
+		{ x = 0, z = 0 },
 	}
 	local minSq = RADIO_DESPEJE_SPAWN * RADIO_DESPEJE_SPAWN
 	for _, p in ipairs(puntos) do
@@ -60,15 +61,14 @@ local function crearParte(
 	return p
 end
 
--- Filamentos curvos segmentados (énfasis en Región 2 Biofilm + acentos en bordes)
+-- Redes de filamentos curvos (énfasis en Bosque de biopelícula y perímetro)
 local function construirFilamentos(carpeta: Folder, rng: Random)
 	local trazos = {
-		{ x = -112, z = -42, ang = 0.5, segs = 4 },
-		{ x = -72, z = -102, ang = 2.1, segs = 4 },
-		{ x = -148, z = -54, ang = 1.2, segs = 3 },
-		{ x = 114, z = -124, ang = -0.7, segs = 3 },
-		{ x = -108, z = 116, ang = 0.9, segs = 3 },
-		{ x = 118, z = 118, ang = 2.4, segs = 3 },
+		{ x = -114, z = -66, ang = 0.55, segs = 4 },
+		{ x = -68, z = -114, ang = 2.15, segs = 4 },
+		{ x = -142, z = -22, ang = 1.3, segs = 3 },
+		{ x = 112, z = -124, ang = -0.65, segs = 3 },
+		{ x = -108, z = 114, ang = 0.95, segs = 3 },
 	}
 
 	local idx = 0
@@ -78,7 +78,7 @@ local function construirFilamentos(carpeta: Folder, rng: Random)
 		local ang = trazo.ang
 		for _ = 1, trazo.segs do
 			idx += 1
-			local largo = rng:NextNumber(8, 12)
+			local largo = rng:NextNumber(9, 13)
 			local nx = px + math.cos(ang) * largo
 			local nz = pz + math.sin(ang) * largo
 			local mx = (px + nx) * 0.5
@@ -88,11 +88,11 @@ local function construirFilamentos(carpeta: Folder, rng: Random)
 				carpeta,
 				"Filamento_" .. tostring(idx),
 				Enum.PartType.Cylinder,
-				Vector3.new(largo, 0.95, 0.95),
+				Vector3.new(largo, 1.0, 1.0),
 				CFrame.new(mx, 0.14, mz) * CFrame.Angles(0, -ang, 0),
-				Color3.fromRGB(92, 182, 178),
+				Color3.fromRGB(58, 178, 174),
 				Enum.Material.SmoothPlastic,
-				0.38
+				0.32
 			)
 
 			px = nx
@@ -102,89 +102,57 @@ local function construirFilamentos(carpeta: Folder, rng: Random)
 	end
 end
 
--- Nutrientes luminosos y microcristales (concentrados en Región 3 + dispersión sutil)
-local function construirNutrientes(carpeta: Folder, rng: Random)
-	local limite = PvPConfig.RadioArena - 20
+-- Puntos luminosos sutiles alrededor de la Región A (Jardín de nutrientes)
+local function construirNutrientesDecorativos(carpeta: Folder, rng: Random)
 	local creados = 0
 	local intentos = 0
-
-	while creados < 20 and intentos < 80 do
+	while creados < 12 and intentos < 50 do
 		intentos += 1
-		local x: number
-		local z: number
-		if creados < 12 then
-			-- Región 3: Zona de nutrientes (-X, +Z)
-			local ang = rng:NextNumber(math.pi * 0.54, math.pi * 0.96)
-			local r = rng:NextNumber(42, limite)
-			x = math.cos(ang) * r
-			z = math.sin(ang) * r
-		else
-			-- Dispersión sutil por el resto de la placa
-			local ang = rng:NextNumber(0, math.pi * 2)
-			local r = rng:NextNumber(30, limite)
-			x = math.cos(ang) * r
-			z = math.sin(ang) * r
-		end
-
+		local ang = rng:NextNumber(-math.pi * 0.45, -math.pi * 0.05)
+		local r = rng:NextNumber(48, PvPConfig.RadioArena - 24)
+		local x = math.cos(ang) * r
+		local z = math.sin(ang) * r
 		if not estaCercaDeSpawn(x, z) then
 			creados += 1
-			local esCristal = (creados % 3 == 0)
-			if esCristal then
-				local s = rng:NextNumber(1.6, 2.5)
-				crearParte(
-					carpeta,
-					"Microcristal_" .. tostring(creados),
-					Enum.PartType.Block,
-					Vector3.new(s, 0.45, s),
-					CFrame.new(x, 0.22, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi), 0),
-					Color3.fromRGB(96, 212, 198),
-					Enum.Material.SmoothPlastic,
-					0.22
-				)
-			else
-				local diam = rng:NextNumber(1.4, 2.2)
-				crearParte(
-					carpeta,
-					"Nutriente_" .. tostring(creados),
-					Enum.PartType.Ball,
-					Vector3.new(diam, diam * 0.6, diam),
-					CFrame.new(x, 0.24, z),
-					if creados % 2 == 0
-						then Color3.fromRGB(145, 225, 65)
-						else Color3.fromRGB(75, 208, 196),
-					Enum.Material.Neon,
-					0.15
-				)
-			end
+			local diam = rng:NextNumber(1.3, 2.0)
+			crearParte(
+				carpeta,
+				"ParticulaJardin_" .. tostring(creados),
+				Enum.PartType.Ball,
+				Vector3.new(diam, diam * 0.5, diam),
+				CFrame.new(x, 0.2, z),
+				if creados % 2 == 0
+					then Color3.fromRGB(130, 235, 90)
+					else Color3.fromRGB(70, 215, 200),
+				Enum.Material.Neon,
+				0.28
+			)
 		end
 	end
 end
 
--- Microburbujas y vesículas translúcidas
+-- Microburbujas translúcidas en el agar
 local function construirMicroburbujas(carpeta: Folder, rng: Random)
-	local limite = PvPConfig.RadioArena - 18
 	local creadas = 0
 	local intentos = 0
-
-	while creadas < 14 and intentos < 60 do
+	while creadas < 12 and intentos < 50 do
 		intentos += 1
 		local ang = rng:NextNumber(0, math.pi * 2)
-		local r = rng:NextNumber(32, limite)
+		local r = rng:NextNumber(34, PvPConfig.RadioArena - 22)
 		local x = math.cos(ang) * r
 		local z = math.sin(ang) * r
-
 		if not estaCercaDeSpawn(x, z) then
 			creadas += 1
-			local diam = rng:NextNumber(3.2, 5.8)
+			local diam = rng:NextNumber(3.4, 6.0)
 			crearParte(
 				carpeta,
 				"Microburbuja_" .. tostring(creadas),
 				Enum.PartType.Ball,
-				Vector3.new(diam, diam * 0.35, diam),
-				CFrame.new(x, 0.24, z),
-				Color3.fromRGB(185, 238, 236),
+				Vector3.new(diam, diam * 0.32, diam),
+				CFrame.new(x, 0.16, z),
+				Color3.fromRGB(72, 168, 184),
 				Enum.Material.SmoothPlastic,
-				rng:NextNumber(0.42, 0.6)
+				rng:NextNumber(0.55, 0.72)
 			)
 		end
 	end
@@ -195,9 +163,9 @@ function GeneradorDecoracion.construir(
 	carpetaNutrientes: Folder,
 	carpetaBurbujas: Folder
 )
-	local rng = Random.new(202612144)
+	local rng = Random.new(202612148)
 	construirFilamentos(carpetaFilamentos, rng)
-	construirNutrientes(carpetaNutrientes, rng)
+	construirNutrientesDecorativos(carpetaNutrientes, rng)
 	construirMicroburbujas(carpetaBurbujas, rng)
 end
 

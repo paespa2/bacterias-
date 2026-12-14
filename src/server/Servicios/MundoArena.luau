@@ -1,7 +1,8 @@
 --[[
 	MundoArena.luau
 	Construye de forma idempotente y determinista el escenario microscópico
-	Workspace.ColoniaArena y neutraliza la física de los avatares de Roblox.
+	Workspace.ColoniaArena (incluyendo objetivos y zonas interactivas) y
+	neutraliza la física de los avatares de Roblox.
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -9,6 +10,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
 local GeneradorSuperficie = require(script.Parent:WaitForChild("GeneradorSuperficie"))
+local GeneradorObjetivos = require(script.Parent:WaitForChild("GeneradorObjetivos"))
 local GeneradorColonias = require(script.Parent:WaitForChild("GeneradorColonias"))
 local GeneradorDecoracion = require(script.Parent:WaitForChild("GeneradorDecoracion"))
 
@@ -26,6 +28,7 @@ local SUBCARPETAS = {
 	"Microburbujas",
 	"Ambientacion",
 	"MarcadoresSpawn",
+	"Objetivos",
 }
 local PIEZAS_LEGADAS = { "FondoOscuro", "BordePlaca", "Placa", "Aparicion" }
 
@@ -66,9 +69,9 @@ end
 
 local function configurarIluminacion()
 	Lighting.ClockTime = 14
-	Lighting.Brightness = 1.15
-	Lighting.Ambient = Color3.fromRGB(142, 166, 164)
-	Lighting.OutdoorAmbient = Color3.fromRGB(146, 168, 166)
+	Lighting.Brightness = 1.35
+	Lighting.Ambient = Color3.fromRGB(110, 145, 160)
+	Lighting.OutdoorAmbient = Color3.fromRGB(115, 150, 165)
 	Lighting.EnvironmentSpecularScale = 0
 	Lighting.GlobalShadows = false
 end
@@ -97,6 +100,7 @@ local function construirMapa()
 	end
 
 	GeneradorSuperficie.construir(carpetas :: any)
+	GeneradorObjetivos.construir(carpetas.Objetivos)
 	GeneradorColonias.construir(carpetas.ColoniasBacterianas)
 	GeneradorDecoracion.construir(carpetas.Filamentos, carpetas.Nutrientes, carpetas.Microburbujas)
 
