@@ -133,9 +133,13 @@ end
 -- ============================================================================
 -- Datos permanentes (ADN y mejor tiempo)
 -- ============================================================================
-local okAlmacen, almacen = pcall(function()
-	return DataStoreService:GetDataStore("Bacterias_v1")
-end)
+local okAlmacen = false
+local almacen: any = nil
+if game.GameId ~= 0 then
+	okAlmacen, almacen = pcall(function()
+		return DataStoreService:GetDataStore("Bacterias_v1")
+	end)
+end
 
 type Datos = {
 	ADN: number,
