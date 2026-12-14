@@ -12,6 +12,18 @@
       "StarterPlayerScripts": {
         "Cliente": { "$path": "src/client" }
       }
+    },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
+    "Chat": {
+      "$className": "Chat",
+      "$properties": {
+        "LoadDefaultChat": false
+      }
     }
   }
 }
