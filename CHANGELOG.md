@@ -135,3 +135,8 @@
 ## 2026-12-13 - Balance de sonidos: musica baja con los efectos grandes
 - Assets.Sonidos: SubirNivel, Jefe, Evolucion, Victoria y Derrota llevan BajaMusica = true. Al sonar, la musica baja a Assets.Musica.VolumenBajado (0.08) y vuelve a Volumen (0.25) en Recupera (1.5 s) con un tween.
 - Motivo: los efectos importantes (volumen 0.6-0.7) competian con la musica y con el ruido continuo de combate. Valores sin probar con audio real.
+
+## 2026-12-13 - Balance de enemigos: dano del Leucocito 24 -> 27
+- Medicion previa (40 partidas/cepa, vel 18): competente (fr 9) 87.5/67.5/80/77.5 % (Esporas/Cilios/Toxina/Mitosis), media 78 %, sobre el objetivo 65-75 %. Flojo (fr 6) 30/0/0/20 %, media 12.5 %, dentro de lo esperado (<= 20 %).
+- Con dano del jefe 27 (60 partidas/cepa): competente 80/63/63/82 %, media 72 %. Dentro del objetivo; el jefe sigue siendo la palanca de dificultad. Diferencia entre cepas (~18 puntos) dentro del ruido (+-6).
+- Cambios: Config.Enemigos.Leucocito.Dano 24 -> 27 y el mismo valor en tools/sim_balance.py. Flojo no re-medido tras el cambio.

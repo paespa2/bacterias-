@@ -1,5 +1,5 @@
 """
-Simulador sin interfaz de "Colonia: MutaciÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³n" para comparar cepas.
+Simulador sin interfaz de "Colonia: Mutacion" para comparar cepas.
 Replica las formulas de Config.luau / Cliente.client.luau (sin separacion fina, sin
 efectos visuales). El jugador es un bot que huye de los enemigos y recoge gemas.
 Es una aproximacion: sirve para comparar cepas entre si, no para predecir tiempos absolutos.
@@ -16,7 +16,7 @@ EN = {
     "Fago": dict(hp=6, v=11, d=4, r=1.1, xp=1),
     "Capsula": dict(hp=22, v=8, d=8, r=1.7, xp=3),
     "Macrofago": dict(hp=90, v=5.5, d=16, r=3, xp=10),
-    "Leucocito": dict(hp=900, v=8.5, d=24, r=6, xp=8, boss=True),
+    "Leucocito": dict(hp=900, v=8.5, d=27, r=6, xp=8, boss=True),
 }
 ARMAS = ["Esporas", "Cilios", "Toxina", "Mitosis"]
 PASIVAS = ["Membrana", "Metabolismo", "Receptor", "Regeneracion", "Virulencia"]
