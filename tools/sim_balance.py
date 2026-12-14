@@ -71,7 +71,7 @@ def stats(niv, evo, params):
     return st
 
 
-DEFAULT = dict(tox_a=4, tox_b=3.0, mit_a=4, mit_b=2.5, mit_cd=1.3, mit_cdl=0.1)
+DEFAULT = dict(tox_a=4, tox_b=3.6, mit_a=4, mit_b=2.5, mit_cd=1.3, mit_cdl=0.1)
 
 
 def tipo(t):

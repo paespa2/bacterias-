@@ -240,7 +240,7 @@ local function calcularStats()
 		radio = (6 + 1.6 * t) * (if sin.NubeAbrasiva then 1.2 else 1) * (if evo.Toxina
 			then 1.6
 			else 1),
-		dps = (4 + 3 * t) * (if sin.Simbiosis then 1.25 else 1) * (if evo.Toxina then 2.2 else 1),
+		dps = (4 + 3.6 * t) * (if sin.Simbiosis then 1.25 else 1) * (if evo.Toxina then 2.2 else 1),
 	}
 
 	local m = nivelDe("Mitosis")

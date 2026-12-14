@@ -145,3 +145,8 @@
 - Con jefe 27 y vel 18, Cilios competente (fr 9, 80 partidas) 61 % frente a 63-82 % de las otras cepas (objetivo medio ~72 %). Es la cepa mas baja.
 - Pruebas (solo Cilios, pendiente/nivel): 1.5 -> 61 %; 1.7 -> 66 % (120 p.); 1.8 -> 82 %; 2.0 -> 76 %; 2.5 -> 84 %; base 5 + 2.2 -> 86 %. Radio base 6 -> 7.5: 55 % (sin mejora; el bot huye de lo cercano). Ruido +-5-8 puntos.
 - Elegido 1.8 (media de las pruebas 1.7-2.0 ~ 74 %). Cambios: Cliente (st.cilios.dano) y tools/sim_balance.py; nuevos parametros de prueba cil_r, cil_b, cil_k.
+
+## 2026-12-13 - Balance de toxina: dps del aura 4 + 3/nivel -> 4 + 3.6/nivel
+- Con jefe 27 y vel 18, Toxina competente (fr 9, 100 partidas) 60 % frente a ~72 % de media de las cepas.
+- Pendiente/nivel (solo Toxina, 100 partidas): 3.0 -> 60 %; 3.5 -> 70 %; 4.0 -> 80 %. Efecto casi lineal; elegido 3.6 (~72 %).
+- Cambios: Cliente (st.toxina.dps) y tools/sim_balance.py (tox_b por defecto 3.6).
