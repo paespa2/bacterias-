@@ -1,7 +1,7 @@
 --[[
 	Servidor.server.luau
-	Colonia: Mutación. El servidor solo construye la placa de Petri, guarda el ADN
-	permanente y valida el resultado de cada partida. La simulación corre en el cliente.
+	Colonia: Mutación. Construye la placa de Petri, administra los remotos,
+	guarda el ADN permanente y ejecuta el núcleo PvP autoritativo en servidor.
 ]]
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -10,35 +10,44 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("Config"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local Config = require(carpetaShared:WaitForChild("Config"))
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
+local PartidaPvP = require(script.Parent:WaitForChild("Servicios"):WaitForChild("PartidaPvP"))
 
 -- ============================================================================
 -- Remotos
 -- ============================================================================
-local carpetaRemotos = Instance.new("Folder")
-carpetaRemotos.Name = "BacteriasRemotos"
+local existente = ReplicatedStorage:FindFirstChild(PvPConfig.Remotos.Carpeta)
+local carpetaRemotos: Folder
+if existente and existente:IsA("Folder") then
+	carpetaRemotos = existente
+else
+	carpetaRemotos = Instance.new("Folder")
+	carpetaRemotos.Name = PvPConfig.Remotos.Carpeta
+	carpetaRemotos.Parent = ReplicatedStorage
+end
 
-local runIniciada = Instance.new("RemoteEvent")
-runIniciada.Name = "RunIniciada"
-runIniciada.Parent = carpetaRemotos
+local function asegurarRemoto(nombre: string): RemoteEvent
+	local actual = carpetaRemotos:FindFirstChild(nombre)
+	if actual and actual:IsA("RemoteEvent") then
+		return actual
+	end
+	local remoto = Instance.new("RemoteEvent")
+	remoto.Name = nombre
+	remoto.Parent = carpetaRemotos
+	return remoto
+end
 
-local runTerminada = Instance.new("RemoteEvent")
-runTerminada.Name = "RunTerminada"
-runTerminada.Parent = carpetaRemotos
+local runIniciada = asegurarRemoto("RunIniciada")
+local runTerminada = asegurarRemoto("RunTerminada")
+local comprarMejora = asegurarRemoto("ComprarMejora")
+local comprarCepa = asegurarRemoto("ComprarCepa")
+local elegirCepa = asegurarRemoto("ElegirCepa")
 
-local comprarMejora = Instance.new("RemoteEvent")
-comprarMejora.Name = "ComprarMejora"
-comprarMejora.Parent = carpetaRemotos
-
-local comprarCepa = Instance.new("RemoteEvent")
-comprarCepa.Name = "ComprarCepa"
-comprarCepa.Parent = carpetaRemotos
-
-local elegirCepa = Instance.new("RemoteEvent")
-elegirCepa.Name = "ElegirCepa"
-elegirCepa.Parent = carpetaRemotos
-
-carpetaRemotos.Parent = ReplicatedStorage
+asegurarRemoto(PvPConfig.Remotos.EntradaPvP)
+asegurarRemoto(PvPConfig.Remotos.SnapshotPvP)
+asegurarRemoto(PvPConfig.Remotos.EstadoPvP)
 
 -- ============================================================================
 -- Mundo: placa de Petri
@@ -79,7 +88,7 @@ fondo.Color = Color3.fromRGB(10, 14, 20)
 fondo.Material = Enum.Material.SmoothPlastic
 fondo.Parent = Workspace
 
-local radio = Config.RadioArena
+local radio = PvPConfig.RadioArena
 crearDisco("BordePlaca", radio * 2 + 30, 3, -1.8, Color3.fromRGB(95, 170, 150))
 crearDisco("Placa", radio * 2 + 8, 2, -1, Color3.fromRGB(205, 235, 215))
 
@@ -94,12 +103,31 @@ spawn.Transparency = 1
 spawn.CanCollide = true
 spawn.Parent = Workspace
 
--- El personaje real solo sirve de ancla: la bacteria se maneja en el cliente.
+-- El personaje real no participa en física ni movimiento: las bacterias se simulan en el servidor.
+local function desactivarColisionParte(instancia: Instance)
+	if instancia:IsA("BasePart") then
+		instancia.CanCollide = false
+		instancia.CanTouch = false
+		instancia.CanQuery = false
+	end
+end
+
 local function prepararPersonaje(personaje: Model)
+	for _, desc in ipairs(personaje:GetDescendants()) do
+		desactivarColisionParte(desc)
+	end
+	personaje.DescendantAdded:Connect(desactivarColisionParte)
+
 	local humanoid = personaje:WaitForChild("Humanoid") :: Humanoid
 	humanoid.WalkSpeed = 0
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 0
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+
+	local raiz = personaje:FindFirstChild("HumanoidRootPart")
+	if raiz and raiz:IsA("BasePart") then
+		raiz.Anchored = true
+	end
 end
 
 -- ============================================================================
@@ -118,9 +146,8 @@ type Datos = {
 }
 local datosJugador: { [Player]: Datos } = {}
 local cargado: { [Player]: boolean } = {}
-local inicioRun: { [Player]: number } = {}
 local ultimaCompra: { [Player]: number } = {}
-local strikes: { [Player]: number } = {} -- resultados de partida sospechosos por sesión
+local ultimoAvisoRemoto: { [Player]: number } = {}
 
 local function publicar(player: Player)
 	local d = datosJugador[player]
@@ -222,9 +249,8 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	guardar(player)
 	datosJugador[player] = nil
 	cargado[player] = nil
-	inicioRun[player] = nil
 	ultimaCompra[player] = nil
-	strikes[player] = nil
+	ultimoAvisoRemoto[player] = nil
 end)
 
 game:BindToClose(function()
@@ -234,85 +260,30 @@ game:BindToClose(function()
 end)
 
 -- ============================================================================
--- Partidas
+-- Bloqueo de recompensas reportadas por el cliente (PvE legado deshabilitado)
 -- ============================================================================
-local MAX_STRIKES = 3
 
--- NaN e infinito pasan `type(x) == "number"` y envenenarían el ADN guardado.
-local function esNumeroValido(x: any): boolean
-	return type(x) == "number" and x == x and math.abs(x) < 1e9
-end
-
-local function sospecha(player: Player, motivo: string)
-	strikes[player] = (strikes[player] or 0) + 1
-	warn(
-		string.format(
-			"[Bacterias] Resultado sospechoso de %s (%d/%d): %s",
-			player.Name,
-			strikes[player],
-			MAX_STRIKES,
-			motivo
+local function registrarIntentoLegado(player: Player, evento: string)
+	local ahora = os.clock()
+	if ahora - (ultimoAvisoRemoto[player] or 0) >= 5 then
+		ultimoAvisoRemoto[player] = ahora
+		warn(
+			string.format(
+				"[Colonia: Mutación] %s invocó el remoto legado %s (deshabilitado; no otorga ADN).",
+				player.Name,
+				evento
+			)
 		)
-	)
+	end
 end
 
 runIniciada.OnServerEvent:Connect(function(player: Player)
-	inicioRun[player] = os.clock()
+	registrarIntentoLegado(player, "RunIniciada")
 end)
 
-runTerminada.OnServerEvent:Connect(
-	function(player: Player, segundos: any, kills: any, nivel: any, gano: any)
-		local inicio = inicioRun[player]
-		inicioRun[player] = nil
-		local d = datosJugador[player]
-		if not inicio or not d then
-			return
-		end
-		if
-			not esNumeroValido(segundos)
-			or not esNumeroValido(kills)
-			or not esNumeroValido(nivel)
-		then
-			sospecha(player, "valores no numéricos")
-			return
-		end
-		if (strikes[player] or 0) >= MAX_STRIKES then
-			return -- sesión marcada: ya no gana ADN
-		end
-
-		-- El tiempo reportado no puede superar el tiempo real transcurrido.
-		local transcurrido = os.clock() - inicio
-		local t = math.clamp(segundos, 0, math.min(Config.Duracion, transcurrido + 2))
-
-		-- Las eliminaciones y el nivel tienen un techo físico dado por el ritmo de
-		-- aparición y la XP disponible. Un jugador honrado nunca lo roza; pasarse de
-		-- largo (25% de margen) es trampa o un bug: la partida no da nada.
-		local techoKills = Config.MaxKills(t)
-		local k = math.floor(math.max(kills, 0))
-		if k > techoKills * 1.25 then
-			sospecha(player, string.format("kills %d > techo %d", k, techoKills))
-			return
-		end
-		k = math.min(k, techoKills)
-
-		local techoNivel = Config.MaxNivel(k, d.Mejoras.Aprendizaje or 0)
-		local n = math.floor(math.max(nivel, 1))
-		if n > techoNivel * 1.25 + 1 then
-			sospecha(player, string.format("nivel %d > techo %d", n, techoNivel))
-			return
-		end
-		n = math.min(n, techoNivel)
-
-		local victoria = gano == true and t >= Config.Duracion - 2
-
-		d.ADN += Config.CalcularAdn(t, k, n, victoria)
-		if t > d.Mejor then
-			d.Mejor = math.floor(t)
-		end
-		publicar(player)
-		guardar(player)
-	end
-)
+runTerminada.OnServerEvent:Connect(function(player: Player)
+	registrarIntentoLegado(player, "RunTerminada")
+end)
 
 -- ============================================================================
 -- Mejoras permanentes
@@ -374,4 +345,9 @@ elegirCepa.OnServerEvent:Connect(function(player: Player, id: any)
 	guardar(player)
 end)
 
-print("[Colonia: Mutación] Servidor listo.")
+-- ============================================================================
+-- Servicio PvP Autoritativo
+-- ============================================================================
+PartidaPvP.iniciar(carpetaRemotos)
+
+print("[Colonia: Mutación] Servidor PvP autoritativo listo.")
