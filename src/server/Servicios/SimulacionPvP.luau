@@ -83,7 +83,7 @@ function SimulacionPvP.prepararParticipantes(
 	estadoSim.proximoIdProyectil = 1
 
 	local total = #jugadores
-	local radioSpawn = math.min(60, PvPConfig.RadioArena * 0.35)
+	local radioSpawn = PvPConfig.RadioSpawnInicial
 
 	for i, info in ipairs(jugadores) do
 		local ang = if total > 0 then ((i - 1) / total) * math.pi * 2 else 0

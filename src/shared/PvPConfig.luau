@@ -34,7 +34,11 @@ PvPConfig.MargenSpawn = 30
 PvPConfig.DistanciaMinSpawnEnemigo = 55
 PvPConfig.TiempoReaparicion = 3
 PvPConfig.DuracionProteccion = 2
-PvPConfig.AlturaCamara = 60
+PvPConfig.AlturaCamaraGeneral = 340
+PvPConfig.AlturaCamaraCombate = 95
+PvPConfig.AlturaCamara = PvPConfig.AlturaCamaraCombate
+PvPConfig.VelocidadTransicionCamara = 4.5
+PvPConfig.RadioSpawnInicial = math.min(60, PvPConfig.RadioArena * 0.35)
 
 -- Combate automático inicial
 PvPConfig.Combate = {

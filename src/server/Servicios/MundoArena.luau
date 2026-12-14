@@ -1,45 +1,35 @@
 --[[
 	MundoArena.luau
-	Construye la placa de Petri, configura la iluminación cenital e inmoviliza
-	los avatares físicos de Roblox para que no interfieran con la simulación PvP.
+	Construye de forma idempotente y determinista el escenario microscópico
+	Workspace.ColoniaArena y neutraliza la física de los avatares de Roblox.
 ]]
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local GeneradorSuperficie = require(script.Parent:WaitForChild("GeneradorSuperficie"))
+local GeneradorColonias = require(script.Parent:WaitForChild("GeneradorColonias"))
+local GeneradorDecoracion = require(script.Parent:WaitForChild("GeneradorDecoracion"))
 
 local MundoArena = {}
 
-local iniciado = false
+local NOMBRE_CARPETA = "ColoniaArena"
+local SUBCARPETAS = {
+	"Base",
+	"Borde",
+	"Superficie",
+	"Patrones",
+	"ColoniasBacterianas",
+	"Filamentos",
+	"Nutrientes",
+	"Microburbujas",
+	"Ambientacion",
+	"MarcadoresSpawn",
+}
+local PIEZAS_LEGADAS = { "FondoOscuro", "BordePlaca", "Placa", "Aparicion" }
 
-local function crearDisco(
-	nombre: string,
-	diametro: number,
-	grosor: number,
-	y: number,
-	color: Color3
-): Part
-	local existente = Workspace:FindFirstChild(nombre)
-	if existente and existente:IsA("Part") then
-		return existente
-	end
-
-	local p = Instance.new("Part")
-	p.Name = nombre
-	p.Shape = Enum.PartType.Cylinder
-	p.Size = Vector3.new(grosor, diametro, diametro)
-	p.CFrame = CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90))
-	p.Anchored = true
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = Workspace
-	return p
-end
+local personajesVinculados = false
 
 local function desactivarColisionParte(instancia: Instance)
 	if instancia:IsA("BasePart") then
@@ -74,50 +64,90 @@ local function vincularJugador(player: Player)
 	end
 end
 
-function MundoArena.iniciar()
-	if iniciado then
-		return
-	end
-	iniciado = true
-
+local function configurarIluminacion()
 	Lighting.ClockTime = 14
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(170, 190, 185)
-	Lighting.OutdoorAmbient = Color3.fromRGB(170, 190, 185)
+	Lighting.Brightness = 1.15
+	Lighting.Ambient = Color3.fromRGB(142, 166, 164)
+	Lighting.OutdoorAmbient = Color3.fromRGB(146, 168, 166)
+	Lighting.EnvironmentSpecularScale = 0
 	Lighting.GlobalShadows = false
+end
 
-	if not Workspace:FindFirstChild("FondoOscuro") then
-		local fondo = Instance.new("Part")
-		fondo.Name = "FondoOscuro"
-		fondo.Size = Vector3.new(3000, 1, 3000)
-		fondo.Position = Vector3.new(0, -8, 0)
-		fondo.Anchored = true
-		fondo.Color = Color3.fromRGB(10, 14, 20)
-		fondo.Material = Enum.Material.SmoothPlastic
-		fondo.Parent = Workspace
+local function limpiarPiezasLegadas()
+	for _, nombre in ipairs(PIEZAS_LEGADAS) do
+		local obj = Workspace:FindFirstChild(nombre)
+		if obj then
+			obj:Destroy()
+		end
+	end
+end
+
+local function construirMapa()
+	limpiarPiezasLegadas()
+
+	local raiz = Instance.new("Folder")
+	raiz.Name = NOMBRE_CARPETA
+
+	local carpetas = {} :: { [string]: Folder }
+	for _, nombre in ipairs(SUBCARPETAS) do
+		local sub = Instance.new("Folder")
+		sub.Name = nombre
+		sub.Parent = raiz
+		carpetas[nombre] = sub
 	end
 
-	local radio = PvPConfig.RadioArena
-	crearDisco("BordePlaca", radio * 2 + 30, 3, -1.8, Color3.fromRGB(95, 170, 150))
-	crearDisco("Placa", radio * 2 + 8, 2, -1, Color3.fromRGB(205, 235, 215))
+	GeneradorSuperficie.construir(carpetas :: any)
+	GeneradorColonias.construir(carpetas.ColoniasBacterianas)
+	GeneradorDecoracion.construir(carpetas.Filamentos, carpetas.Nutrientes, carpetas.Microburbujas)
 
-	if not Workspace:FindFirstChild("Aparicion") then
-		local spawn = Instance.new("SpawnLocation")
-		spawn.Name = "Aparicion"
-		spawn.Size = Vector3.new(6, 1, 6)
-		spawn.Position = Vector3.new(0, 0.5, 0)
-		spawn.Anchored = true
-		spawn.Neutral = true
-		spawn.Duration = 0
-		spawn.Transparency = 1
-		spawn.CanCollide = true
-		spawn.Parent = Workspace
+	-- Punto de aparición técnico invisible para los avatares de Roblox
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Aparicion"
+	spawn.Size = Vector3.new(6, 1, 6)
+	spawn.Position = Vector3.new(0, 0.5, 0)
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Transparency = 1
+	spawn.CanCollide = false
+	spawn.CanTouch = false
+	spawn.CanQuery = false
+	spawn.CastShadow = false
+	spawn.Parent = carpetas.Base
+
+	raiz.Parent = Workspace
+	return raiz
+end
+
+--[[
+	Construye el mapa solo si aún no existe en Workspace (idempotente).
+]]
+function MundoArena.iniciar()
+	configurarIluminacion()
+
+	if not Workspace:FindFirstChild(NOMBRE_CARPETA) then
+		construirMapa()
 	end
 
-	Players.PlayerAdded:Connect(vincularJugador)
-	for _, player in ipairs(Players:GetPlayers()) do
-		vincularJugador(player)
+	if not personajesVinculados then
+		personajesVinculados = true
+		Players.PlayerAdded:Connect(vincularJugador)
+		for _, player in ipairs(Players:GetPlayers()) do
+			vincularJugador(player)
+		end
 	end
+end
+
+--[[
+	Limpia cualquier versión anterior de ColoniaArena y reconstruye el mapa completo.
+]]
+function MundoArena.reconstruir()
+	local anterior = Workspace:FindFirstChild(NOMBRE_CARPETA)
+	if anterior then
+		anterior:Destroy()
+	end
+	configurarIluminacion()
+	return construirMapa()
 end
 
 return MundoArena
