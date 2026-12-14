@@ -45,6 +45,12 @@ Assets.Escala = {
 -- las nuevas se dibujan como disco de color (las gemas son lo que más se acumula).
 Assets.MaxSpritesGema = 150
 
+-- Presupuesto global: con tantos sprites activos a la vez, los de baja prioridad (los
+-- numerosos y pequeños) pasan a dibujarse como disco de color. Jugador, Cápsula,
+-- Macrófago, Leucocito y Aliada nunca se recortan.
+Assets.MaxSpritesTotal = 320
+Assets.SpritesBajaPrioridad = { "Fago", "Gema", "GemaVida", "Espora", "Cilio" }
+
 -- Giro del sprite sobre el disco, en grados (0, 90, 180 o 270).
 -- Si al probar los dibujos salen de lado o boca abajo, cambia solo este valor.
 Assets.RotacionSprite = 0

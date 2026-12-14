@@ -50,6 +50,17 @@ for nombre, id in pairs(Assets.Sprites) do
 		escalaPorId[completo] = Assets.Escala[nombre] or 1
 	end
 end
+local bajaPrioridad: { [string]: boolean } = {}
+for _, nombre in ipairs(Assets.SpritesBajaPrioridad) do
+	local id = Assets.Sprites[nombre]
+	if id and id ~= "" then
+		bajaPrioridad[if string.find(id, "rbxassetid://", 1, true)
+			then id
+			else "rbxassetid://" .. id] =
+			true
+	end
+end
+local spritesActivos = 0 -- partes que muestran sprite ahora mismo
 
 -- Id de sprite listo para usar, o nil si no hay (entonces se usa el disco de color)
 local function spriteDe(nombre: string): string?
@@ -87,11 +98,17 @@ local function aplicarSprite(p: Part, sprite: string?)
 		img.Image = sprite
 		img.ImageColor3 = Color3.new(1, 1, 1);
 		(gui :: SurfaceGui).Enabled = true
+		if not imgDe[p] then
+			spritesActivos += 1
+		end
 		imgDe[p] = img
 		p.Transparency = 1
 	else
 		if gui then
 			gui.Enabled = false
+		end
+		if imgDe[p] then
+			spritesActivos -= 1
 		end
 		imgDe[p] = nil
 	end
@@ -113,6 +130,9 @@ local function nuevaParte(
 		p.CanQuery = false
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
+	end
+	if sprite and bajaPrioridad[sprite] and spritesActivos >= Assets.MaxSpritesTotal then
+		sprite = nil
 	end
 	local escala = if sprite then (escalaPorId[sprite] or 1) else 1
 	escalaParte[p] = escala
@@ -136,6 +156,9 @@ end
 
 local function soltarParte(p: Part?)
 	if p then
+		if imgDe[p] then
+			aplicarSprite(p, nil)
+		end
 		p.Parent = nil
 		table.insert(libres, p)
 	end

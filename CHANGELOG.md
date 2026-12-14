@@ -127,3 +127,7 @@
 - Ajustes en `Assets.Sonidos` (volumen / intervalo mínimo): Disparo 0,25→0,22 / 0,06→0,12 s; Impacto 0,20→0,15 / 0,05→0,16 s; Muerte 0,30→0,25 / 0,04→0,12 s; Gema 0,25→0,20 / 0,05→0,12 s. Los sonidos raros no cambian.
 - Simulador: cuenta eventos por segundo (parámetro `eventos`).
 - Sin probar con audio real: no hay sonidos cargados.
+## 2026-12-13 - Presupuesto global de sprites
+- Assets.MaxSpritesTotal = 320 y Assets.SpritesBajaPrioridad: con 320 sprites activos, Fago/Gema/GemaVida/Espora/Cilio nuevos se dibujan como disco de color. Jugador, Capsula, Macrofago, Leucocito y Aliada nunca se recortan.
+- Motivo: cada sprite es un SurfaceGui; en el peor caso (260 enemigos + 350 gemas + proyectiles) habria 600+. Sin probar en Studio: ajustar el 320 midiendo FPS con sprites reales.
+- Cliente: contador spritesActivos; soltarParte limpia el sprite al devolver la parte al pool.
