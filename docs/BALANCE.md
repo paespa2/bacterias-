@@ -36,7 +36,7 @@ Las cepas deben quedar parejas entre sí (hoy van de ~57 % a ~85 % en el perfil 
 ## Estado de los números clave
 
 - Jugador: velocidad 18, vida 100.
-- Jefe (Leucocito): daño 24, velocidad 8,5. Causa en torno al 65 % del daño total y casi todas las derrotas; **es la palanca principal de dificultad**.
+- Jefe (Leucocito): daño 27, velocidad 8,5. Causa en torno al 65 % del daño total y casi todas las derrotas; **es la palanca principal de dificultad**.
 - Mitosis: daño por aliada 4 + 2,5·nivel y cadencia que baja 0,1 s por nivel, para que su evolución llegue a más partidas.
 - Toxina: daño del aura 4 + 3·nivel por segundo.
 - Cilios: ralentizan a los jefes a la mitad mientras los golpean.

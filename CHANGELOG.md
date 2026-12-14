@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-12-14 — Núcleo multijugador PvP autoritativo (`feature/pvp-authoritative-core`)
+
+- **Configuración centralizada (`src/shared/PvPConfig.luau`):** única fuente de verdad para ciclo de partida (`2–4` jugadores, `5 s` cuenta regresiva, `180 s` ronda, `8 s` resultados), simulación (`20 Hz`), snapshots (`12 Hz`), entrada (`15 Hz`), arena (`190`), movimiento (`18`), vida (`100`), reaparición (`3 s`), protección (`2 s`) y combate (`20` daño, `1` disp/s, `85` studs, proyectil `75` studs/s).
+- **Servidor autoritativo (`src/server/Servicios/`):**
+  - `PartidaPvP.luau`: ciclo `Waiting → Countdown → Running → Finished → Waiting`, soporte para espectadores (5.º+ jugador o ingreso tardío), desconexiones limpias y victoria por abandono.
+  - `SimulacionPvP.luau`: estado autoritativo en tablas Luau, snapshots compactos a `12 Hz` y clasificación ordenada.
+  - `MovimientoPvP.luau`: validación estricta de direcciones (rechaza `NaN`, `Inf`, no numéricos, magnitudes excesivas y abuso de frecuencia; normaliza diagonales y detiene por inactividad).
+  - `CombatePvP.luau`: disparo automático al enemigo cercano, colisión segmento-círculo para proyectiles, daño, muertes, limpieza de proyectiles al morir y reaparición con protección de `2 s`.
+- **Cliente modular (`src/client/`):** `ControladorPvP.luau`, `EntradaPvP.luau` (WASD + joystick a máx. 15 Hz), `RenderizadorPvP.luau` (discos con `BulkMoveTo`, object pooling, interpolación remota, predicción visual corregida y ocultación de avatares para todos los jugadores) e `InterfazPvP.luau` (temporizador, vida, kills/muertes, cuenta regresiva, clasificación en vivo, aviso de reaparición y pantalla de ganador). `Cliente.client.luau` inicia en `MODO_PVP = true` sin ejecutar los bucles PvE legados.
+- **Seguridad:** deshabilitada la concesión de ADN y actualización de récords mediante `RunIniciada`/`RunTerminada` reportados por el cliente, conservando intacto el `DataStore` (`Bacterias_v1`) y las compras permanentes.
+- **Documentación:** actualizados `README.md`, `CHANGELOG.md` y corregido el daño del Leucocito en `docs/BALANCE.md` (`24` → `27` acorde a `Config.luau`).
+
 ## 2026-12-13 — Colonia: Mutación, mejoras permanentes con ADN
 
 - Nuevo panel "🧬 MEJORAS" en el menú: Vitalidad, Agilidad, Atracción, Potencia, Aprendizaje (5 niveles cada una) y Reaparición (1 nivel, revive una vez por partida).

@@ -1,77 +1,76 @@
 # Colonia: Mutación
 
-Juego 2D cenital para Roblox, estilo *Vampire Survivors*. Eres una bacteria: atacas sola, recoges ADN, subes de nivel y eliges mutaciones durante partidas de 5 minutos. El ADN que ganas es permanente y se gasta entre partidas.
+Juego 2D cenital multijugador PvP para Roblox. Cada jugador controla una bacteria en la misma placa de Petri: todos se ven, se desplazan, atacan automáticamente, reciben daño, mueren, reaparecen y compiten por el mayor número de eliminaciones en rondas autoritativas de 180 segundos.
 
-Este repositorio contiene **solo** este juego. Está en Luau y se sincroniza con Roblox Studio mediante [Rojo](https://rojo.space).
-
-> **Estado:** prototipo completo y jugable sobre el papel, **sin probar todavía en Studio**. Todo el equilibrio sale de un simulador (`tools/`), no de partidas reales. Lo primero que hay que hacer es jugarlo (ver "Por dónde empezar").
+Este repositorio está en Luau y se sincroniza con Roblox Studio mediante [Rojo](https://rojo.space).
 
 ## Cómo ejecutarlo
 
 Requisitos: [Rokit](https://github.com/rojo-rbx/rokit) y Roblox Studio con el plugin de Rojo.
 
 ```
-rokit install                                           # instala rojo, selene y stylua
-rojo build default.project.json -o "Colonia Mutacion.rbxl"   # genera el lugar
-rojo serve default.project.json                         # o sincroniza en vivo con Studio
+rokit install                                              # instala rojo, selene y stylua
+rojo build default.project.json -o "Colonia Mutacion.rbxl" # genera el lugar
+rojo serve default.project.json                            # o sincroniza en vivo con Studio
 ```
 
-Abre el `.rbxl` en Studio y pulsa Play.
+Para probar el multijugador PvP en Studio: abre el `.rbxl`, ve a la pestaña **Test**, selecciona **2 jugadores** (o hasta **4–5 jugadores** para probar el modo espectador) y pulsa **Start** (Local Server).
 
 | Control | Acción |
 |---|---|
-| WASD / joystick | Mover |
-| Clic / toque o teclas 1, 2, 3 | Elegir mutación al subir de nivel |
+| WASD / Flechas / Joystick virtual | Enviar dirección de movimiento |
 | M | Silenciar o activar el sonido |
-| F3 | Contador de depuración (enemigos, gemas, FPS) |
 
 Comprobaciones de código antes de subir cambios:
 
 ```
-stylua src
+stylua --check src
 selene src
 ```
 
-## Cómo funciona
+## Arquitectura PvP autoritativa
 
-- **Partida:** 300 s. Aparecen enemigos cada vez más rápido y dos jefes (Leucocito) a los 120 s y 210 s. Se gana sobreviviendo hasta el final.
-- **Simulación en el cliente.** Todo (enemigos, armas, gemas, colisiones) son tablas de Luau que se dibujan con discos planos (`Part` cilíndricos movidos con `BulkMoveTo`). El servidor no simula nada: solo valida el resultado final.
-- **Cámara fija** cenital: arriba de la pantalla es -Z, derecha es +X. El personaje real de Roblox se oculta en el cliente.
-- **Progresión dentro de la partida:** 4 armas (Esporas, Cilios, Toxina, Mitosis) y 5 pasivas, hasta nivel 5. Un arma al máximo más su pasiva desbloquea una **evolución**; dos armas al nivel 2 activan una **sinergia**.
-- **Progresión permanente (ADN):** 6 mejoras (Vitalidad, Agilidad, Atracción, Potencia, Aprendizaje, Reaparición) y 4 **cepas** (el arma con la que empiezas). Todo se guarda en un DataStore.
+- **Ciclo de partida (`PartidaPvP.luau`):** máquina de estados en el servidor `Waiting → Countdown (5 s) → Running (180 s) → Finished (8 s) → Waiting`. Admite de 2 a 4 participantes; los jugadores adicionales o que ingresan en mitad de una ronda permanecen como espectadores hasta la siguiente ronda.
+- **Movimiento autoritativo (`MovimientoPvP.luau`):** el cliente solo envía vectores de dirección `(dx, dz)` a un máximo de 15 Hz. El servidor valida tipo, finitud (`NaN`/`Inf`), magnitud, límite de frecuencia y normaliza diagonales; avanza a paso fijo de 20 Hz dentro del radio de la arena (`190` studs) y detiene el movimiento tras inactividad.
+- **Combate autoritativo (`CombatePvP.luau`):** cada segundo, cada bacteria viva dispara al enemigo vivo más cercano dentro de `85` studs (`20` de daño, proyectil a `75` studs/s). La detección de impacto usa intersección segmento-círculo para evitar atravesar objetivos entre pasos.
+- **Muerte y reaparición:** al llegar a `0` de vida se limpian los proyectiles activos del jugador muerto, se registra la eliminación al atacante y reaparece tras `3 s` en una posición separada de los enemigos con `2 s` de protección contra daño.
+- **Cierre de vulnerabilidad PvE:** los remotos legados `RunIniciada` y `RunTerminada` ya no otorgan ADN ni actualizan récords desde el cliente; el `DataStore` existente (`Bacterias_v1`) y las compras de mejoras/cepas se conservan intactos.
+
+## Flujo de red (`ReplicatedStorage.BacteriasRemotos`)
+
+| Remoto | Dirección | Contenido |
+|---|---|---|
+| `EntradaPvP` | Cliente → Servidor | Vector de dirección `(dx, dz)` normalizado (máx. 15 Hz) |
+| `SnapshotPvP` | Servidor → Clientes | Snapshots compactos a 12 Hz (`t`, jugadores `j`, proyectiles `p`) |
+| `EstadoPvP` | Servidor → Clientes | Estado de ronda, temporizador, participantes, ganador y clasificación |
+| `ComprarMejora`, `ComprarCepa`, `ElegirCepa` | Cliente → Servidor | Compras y selección permanente en `DataStore` |
+| `RunIniciada`, `RunTerminada` | Cliente → Servidor | Deshabilitados (solo registran advertencia; no otorgan recompensas) |
 
 ## Estructura
 
 ```
 src/
-  shared/Config.luau       Todo el balance: enemigos, mutaciones, evoluciones, sinergias,
-                           mejoras, cepas, curva de XP, fórmula de ADN, techos para el servidor
-  shared/Assets.luau       Ids de sprites y sonidos (vacíos), escala visual, límites de rendimiento
-  shared/Sonido.luau       Reproductor de sonidos con límites de frecuencia (solo cliente)
-  client/Cliente.client.luau   Simulación, dibujo, cámara, interfaz, entrada
-  server/Servidor.server.luau  Placa de Petri, DataStore, validación de resultados y compras
-tools/sim_balance.py       Simulador sin interfaz para medir el equilibrio
+  shared/
+    Config.luau                Configuración de mejoras/cepas y balance PvE legado
+    PvPConfig.luau             Única fuente de parámetros del modo PvP
+    Assets.luau                Ids de sprites y sonidos
+    Sonido.luau                Reproductor de audio con límites de frecuencia (solo cliente)
+  server/
+    Servidor.server.luau       Placa de Petri, remotos, DataStore y arranque de PartidaPvP
+    Servicios/
+      PartidaPvP.luau          Ciclo de partida, reloj fijo 20 Hz y broadcast 12 Hz
+      SimulacionPvP.luau       Tablas de estado autoritativo, snapshots y clasificación
+      MovimientoPvP.luau       Validación anti-trampa, movimiento X-Z y reaparición segura
+      CombatePvP.luau          Ataque automático, proyectiles segmento-círculo y daño
+  client/
+    Cliente.client.luau        Punto de entrada (`MODO_PVP = true` delega a ControladorPvP)
+    ControladorPvP.luau        Orquestador de red, audio y bucle RenderStepped
+    EntradaPvP.luau            Lectura WASD/joystick y envío limitado a 15 Hz
+    RenderizadorPvP.luau       Renderizado con BulkMoveTo, pooling, interpolación y ocultación de avatares
+    InterfazPvP.luau           HUD PvP autoritativo y tabla de posiciones
+tools/sim_balance.py           Simulador legado PvE
 docs/
-  BALANCE.md               Qué se midió, objetivos y lecciones
-  ARTE_SPRITES.md          Guía y prompts para generar los 10 sprites
-CHANGELOG.md               Historial de cambios con las cifras que justificaron cada uno
+  BALANCE.md                   Notas de balance del prototipo PvE
+  ARTE_SPRITES.md              Guía de sprites
+CHANGELOG.md                   Historial de cambios
 ```
-
-Los remotos viven en `ReplicatedStorage.BacteriasRemotos` y los crea el servidor: `RunIniciada`, `RunTerminada`, `ComprarMejora`, `ComprarCepa`, `ElegirCepa`. Los datos del jugador se publican como atributos (`ADN`, `MejorTiempo`, `Mej_*`, `Cepa_*`, `CepaActiva`).
-
-## Por dónde empezar
-
-1. **Jugarlo en Studio** y apuntar qué falla o se siente mal. Es lo más valioso ahora: ningún número se ha contrastado con partidas reales.
-   - Velocidad del jugador (ahora 18), dificultad del jefe, utilidad de cada cepa.
-   - La interfaz en móvil.
-2. **Sprites.** Hoy todo son discos de color. Sigue `docs/ARTE_SPRITES.md`, sube las imágenes a Creator Hub y pega los ids en `Assets.Sprites`. Comprueba primero con tres (Jugador, Fago, Gema) que el `SurfaceGui` se ve bien sobre el cilindro, y calibra `Assets.RotacionSprite` y `Assets.Escala`.
-3. **Sonido.** Rellena los ids de `Assets.Sonidos` y `Assets.Musica`. Los límites de frecuencia ya están medidos, pero sin audio real hay que revisarlos de oído.
-4. **Servidor.** El resultado de cada partida lo reporta el cliente. El servidor pone techos (kills y nivel según el tiempo, rechazo de valores absurdos, tres avisos y la sesión deja de ganar ADN), pero no simula. Para un ranking competitivo hará falta más.
-
-## Cosas que conviene saber
-
-- **Los nombres están en español** (variables, funciones, textos). Mantén esa convención.
-- **Todo número de balance vive en `Config.luau`**, salvo los multiplicadores de evoluciones y sinergias, que están en `calcularStats` del cliente y se duplican en `tools/sim_balance.py`. Si cambias uno, cambia el otro.
-- **Techos del servidor:** `Config.MaxKills` y `Config.MaxNivel` siguen el ritmo de aparición de enemigos del cliente. Si cambias ese ritmo, actualízalos o el servidor rechazará partidas honestas.
-- **DataStore:** en Studio solo guarda si activas "Enable Studio Access to API Services". Si falla la carga, el servidor no guarda para no pisar progreso real.
-- **Sin pruebas automáticas.** Selene y StyLua pasan sin avisos, y el lugar compila con Rojo, pero nada de esto se ha ejecutado en Roblox.
