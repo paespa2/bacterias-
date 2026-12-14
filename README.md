@@ -53,7 +53,7 @@ selene src
 
 ## Estructura modular
 
-Consulta [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) para el detalle completo de dependencias y flujo de red.
+Consulta [docs/README.md](docs/README.md) para el índice maestro de documentación modular o [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) para el mapa de dependencias.
 
 ```
 src/
@@ -91,6 +91,12 @@ src/
       LegadoPvE.luau           Prototipo PvE archivado (inactivo en modo PvP)
 tools/sim_balance.py           Simulador legado PvE
 docs/
+  README.md                    Índice maestro de documentación modular y resumen cronológico de cambios
+  PVP_SERVIDOR.md              Servidor autoritativo, ciclo de partida, movimiento 20 Hz, combate y seguridad
+  RED_Y_SINCRONIZACION.md      Catálogo de remotos, esquemas de snapshots y predicción/interpolación
+  MAPA_Y_MECANICAS.md          Mapa microscópico (280 piezas), sectores, Núcleo ATP, nutrientes, biofilm y toxina
+  CLIENTE_Y_HUD.md             Bootstrap modular, entrada PC/móvil, renderizado BulkMoveTo, cámara dual y HUD
+  PRUEBAS_Y_VALIDACION.md      Resultados de validación estática, pruebas en Studio y checklist Local Server 2–5 jugadores
   ARQUITECTURA.md              Guía detallada de la arquitectura modular y flujo de red
   BALANCE.md                   Notas de balance del prototipo PvE
   ARTE_SPRITES.md              Guía de sprites
