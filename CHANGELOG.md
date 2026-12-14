@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 2026-12-14 — Primer mapa microscópico real (`ColoniaArena`) y cámara dual (`feature/pvp-authoritative-core`)
+
+- **Escenario `Workspace.ColoniaArena` (`MundoArena.luau`, `GeneradorSuperficie.luau`, `GeneradorColonias.luau`, `GeneradorDecoracion.luau`):**
+  - Construcción idempotente y determinista (semillas fijas `Random.new`) organizada en las 10 subcarpetas (`Base`, `Borde`, `Superficie`, `Patrones`, `ColoniasBacterianas`, `Filamentos`, `Nutrientes`, `Microburbujas`, `Ambientacion`, `MarcadoresSpawn`), `200` piezas estáticas (`Anchored = true`, `CanCollide/CanTouch/CanQuery = false`, `CastShadow = false`).
+  - Placa de Petri (`388` studs jugables, borde exterior `410` studs, anillo límite cian en `R = 190`, marcas de calibración, anillos y manchas orgánicas de agar) sobre fondo azul oscuro con halo y partículas exteriores.
+  - 4 regiones ambientales diferenciadas en cuadrantes (Bacilos, Biofilm, Nutrientes/Espirales y Cocos) con zonas despejadas alrededor de los marcadores de spawn iniciales (`±60, 0` y `0, ±60`).
+- **Cámara cenital dual (`PvPConfig.luau`, `ControladorPvP.luau`, `RenderizadorPvP.luau`):**
+  - Vista general a `340` studs durante `Waiting`, `Countdown` y `Finished` para mostrar la placa completa.
+  - Vista de combate a `95` studs siguiendo suavemente a la bacteria durante `Running` con transición exponencial continua.
+- **Validación visual en Roblox Studio:** verificada con capturas reales (`screen_capture`) a `340` y `95` studs comprobando legibilidad de bacterias, las 4 regiones, borde y ausencia de reflejos/solapamientos.
+
 ## 2026-12-14 — Refactorización modular y estabilidad en Studio (`feature/pvp-authoritative-core`)
 
 - **Arquitectura modular en servidor (`src/server/Servicios/`):** extraídos `RemotosPvP.luau`, `MundoArena.luau` y `DatosJugador.luau`; `Servidor.server.luau` queda como punto de entrada limpio de ~19 líneas.

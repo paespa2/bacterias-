@@ -61,7 +61,10 @@ src/
     Servidor.server.luau       Bootstrap del servidor (orquesta Servicios/)
     Servicios/
       RemotosPvP.luau          Creación controlada de BacteriasRemotos sin duplicados
-      MundoArena.luau          Iluminación, placa de Petri y bloqueo físico de avatares
+      MundoArena.luau          Orquestador idempotente de Workspace.ColoniaArena y bloqueo de avatares
+      GeneradorSuperficie.luau  Placa de Petri, borde multicapa, 4 regiones, patrones, spawns y fondo
+      GeneradorColonias.luau    Colonias ambientales deterministas (bacilos, biofilm, espirales, cocos)
+      GeneradorDecoracion.luau  Filamentos orgánicos curvos, nutrientes, microcristales y microburbujas
       DatosJugador.luau        DataStore Bacterias_v1, compras y bloqueo de remotos PvE
       PartidaPvP.luau          Ciclo de partida, reloj fijo 20 Hz y broadcast 12 Hz
       SimulacionPvP.luau       Tablas de estado autoritativo, snapshots y clasificación
@@ -72,7 +75,7 @@ src/
     PvP/
       ControladorPvP.luau      Orquestador de red, audio y bucle RenderStepped
       EntradaPvP.luau          Lectura WASD/joystick y envío limitado a 15 Hz
-      RenderizadorPvP.luau     Renderizado con BulkMoveTo, interpolación y cámara cenital
+      RenderizadorPvP.luau     Renderizado con BulkMoveTo, interpolación y cámara cenital dual (340/95 studs)
       InterfazPvP.luau         HUD PvP autoritativo y tabla de posiciones
     Modulos/
       PoolPiezas.luau          Pool reutilizable de discos Part + sprites SurfaceGui

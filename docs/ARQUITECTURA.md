@@ -15,7 +15,7 @@ Este documento describe la organización real del proyecto en Luau, el mapeo de 
 ## 2. Capas y responsabilidades
 
 ### Capa Compartida (`src/shared/`)
-- **`PvPConfig.luau`**: única fuente de verdad para todo el modo PvP (ciclo de partida, `2–4` jugadores, `20 Hz` simulación, `12 Hz` snapshots, `15 Hz` entrada, `190` studs de arena, `18` velocidad, `100` vida, `3 s` reaparición, `2 s` protección, combate `20` daño / `1` disp/s / `85` alcance / proyectil `75` studs/s, paleta y nombres de remotos).
+- **`PvPConfig.luau`**: única fuente de verdad para todo el modo PvP (ciclo de partida, `2–4` jugadores, `20 Hz` simulación, `12 Hz` snapshots, `15 Hz` entrada, `190` studs de arena, `18` velocidad, `100` vida, `3 s` reaparición, `2 s` protección, cámara dual `AlturaCamaraGeneral = 340` / `AlturaCamaraCombate = 95`, `RadioSpawnInicial = 60`, combate `20` daño / `1` disp/s / `85` alcance / proyectil `75` studs/s, paleta y nombres de remotos).
 - **`Config.luau`**: definiciones de mejoras permanentes, cepas y parámetros del prototipo PvE legado.
 - **`Assets.luau`**: tabla de IDs de sprites, escalas visuales y configuración de efectos de sonido/música.
 - **`Sonido.luau`**: reproductor de audio cliente con 3 voces por efecto, control de frecuencia, atenuación de música y tecla `M` de silencio.
@@ -23,7 +23,10 @@ Este documento describe la organización real del proyecto en Luau, el mapeo de 
 ### Capa Servidor (`src/server/`)
 - **`Servidor.server.luau`**: punto de entrada minimalista (~19 líneas). Solo inicializa en orden `RemotosPvP → MundoArena → DatosJugador → PartidaPvP`.
 - **`Servicios/RemotosPvP.luau`**: crea o reutiliza sin duplicados `ReplicatedStorage.BacteriasRemotos` (`EntradaPvP`, `SnapshotPvP`, `EstadoPvP`, `ComprarMejora`, `ComprarCepa`, `ElegirCepa`, `RunIniciada`, `RunTerminada`).
-- **`Servicios/MundoArena.luau`**: configura `Lighting`, genera la placa de Petri (`FondoOscuro`, `BordePlaca`, `Placa`, `Aparicion`) y neutraliza la física/colisión de los avatares humanos de Roblox.
+- **`Servicios/MundoArena.luau`**: orquesta de forma idempotente y determinista `Workspace.ColoniaArena` (`Base`, `Borde`, `Superficie`, `Patrones`, `ColoniasBacterianas`, `Filamentos`, `Nutrientes`, `Microburbujas`, `Ambientacion`, `MarcadoresSpawn`, ~200 piezas decorativas `Anchored = true` sin colisiones ni sombras) y neutraliza la física de los avatares humanos de Roblox.
+- **`Servicios/GeneradorSuperficie.luau`**: construye la placa de Petri (`388` / `410` studs), 4 regiones cromáticas suaves, borde multicapa con anillo límite cian en `R = 190`, patrones concéntricos/manchas, marcadores de spawn (`±60`) y ambientación microscópica exterior.
+- **`Servicios/GeneradorColonias.luau`**: genera colonias ambientales deterministas (bacilos, biopelículas, espirales y cocos) respetando un despeje de `26` studs sobre los spawns iniciales.
+- **`Servicios/GeneradorDecoracion.luau`**: genera filamentos curvos segmentados, nutrientes luminosos, microcristales y microburbujas translúcidas.
 - **`Servicios/DatosJugador.luau`**: administra `DataStore("Bacterias_v1")` (solo si `game.GameId ~= 0` para no disparar excepciones en `.rbxl` locales), publica atributos de jugador, procesa compras de mejoras/cepas y bloquea cualquier concesión de ADN por los remotos legados `RunIniciada`/`RunTerminada`.
 - **`Servicios/PartidaPvP.luau`**: máquina de estados `Waiting → Countdown (5 s) → Running (180 s) → Finished (8 s) → Waiting`, control de cupos (`2–4` participantes + espectadores), bucle fijo de `20 Hz` con acumulador acotado, difusión de snapshots a `12 Hz` y manejo de desconexiones en todas las fases.
 - **`Servicios/SimulacionPvP.luau`**: estado autoritativo en tablas Luau (`participantes`, `proyectiles`), construcción de snapshots compactos (`t`, `j`, `p`) y cálculo de clasificación final.
@@ -34,7 +37,7 @@ Este documento describe la organización real del proyecto en Luau, el mapeo de 
 - **`Cliente.client.luau`**: punto de entrada minimalista (~19 líneas). Con `MODO_PVP = true` arranca exclusivamente `PvP/ControladorPvP`; el legado PvE no se carga ni ejecuta.
 - **`PvP/ControladorPvP.luau`**: orquestador de red (`EstadoPvP`, `SnapshotPvP`, `EntradaPvP`), audio (`Sonido`) y bucle único `RunService.RenderStepped`.
 - **`PvP/EntradaPvP.luau`**: lee WASD/Flechas y joystick virtual móvil (`PlayerModule`), normaliza y envía direcciones al servidor a máximo `15 Hz`.
-- **`PvP/RenderizadorPvP.luau`**: dibuja bacterias (propias y remotas), etiquetas de nombre/vida, escudo de protección, proyectiles y efectos pop usando `Workspace:BulkMoveTo`, interpolación remota y predicción visual local corregida.
+- **`PvP/RenderizadorPvP.luau`**: dibuja bacterias (propias y remotas), etiquetas de nombre/vida, escudo de protección, proyectiles y efectos pop usando `Workspace:BulkMoveTo`, interpolación remota, predicción visual local corregida y cámara cenital dual con transición suave entre vista general (`340` studs en `Waiting/Countdown/Finished`) y vista de combate (`95` studs en `Running`).
 - **`PvP/InterfazPvP.luau`**: HUD microscópico en `PlayerGui.ColoniaPvPHud` (temporizador, estado, cuenta regresiva, barra de vida, kills/muertes, modo espectador, tabla de posiciones en vivo, aviso de reaparición y pantalla de ganador).
 - **`Modulos/PoolPiezas.luau`**: pool reutilizable de `Part` cilíndricos y gestión de sprites `SurfaceGui`.
 - **`Modulos/OcultarAvatares.luau`**: oculta visual y físicamente los avatares de Roblox para todos los jugadores (incluyendo reapariciones y reconexiones).
