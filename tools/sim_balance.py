@@ -52,8 +52,8 @@ def stats(niv, evo, params):
     c = L("Cilios")
     st["cil"] = dict(
         n=(c + 1 if c > 0 else 0) + (3 if ev("Cilios") else 0),
-        radio=(6 + 0.6 * c) * (1.25 if ev("Cilios") else 1),
-        dano=(4 + 1.5 * c) * (1.3 if sin[SIN[0]] else 1) * (1.5 if ev("Cilios") else 1),
+        radio=(params.get("cil_r", 6) + 0.6 * c) * (1.25 if ev("Cilios") else 1),
+        dano=(params.get("cil_b", 4) + params.get("cil_k", 1.8) * c) * (1.3 if sin[SIN[0]] else 1) * (1.5 if ev("Cilios") else 1),
     )
     t = L("Toxina")
     st["tox"] = dict(

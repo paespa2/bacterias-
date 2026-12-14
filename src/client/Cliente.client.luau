@@ -228,7 +228,7 @@ local function calcularStats()
 	st.cilios = {
 		cantidad = (if c > 0 then c + 1 else 0) + (if evo.Cilios then 3 else 0),
 		radio = (6 + 0.6 * c) * (if evo.Cilios then 1.25 else 1),
-		dano = (4 + 1.5 * c) * (if sin.NubeAbrasiva then 1.3 else 1) * (if evo.Cilios
+		dano = (4 + 1.8 * c) * (if sin.NubeAbrasiva then 1.3 else 1) * (if evo.Cilios
 			then 1.5
 			else 1),
 		velocidad = 2.6,

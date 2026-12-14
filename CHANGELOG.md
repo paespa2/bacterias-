@@ -140,3 +140,8 @@
 - Medicion previa (40 partidas/cepa, vel 18): competente (fr 9) 87.5/67.5/80/77.5 % (Esporas/Cilios/Toxina/Mitosis), media 78 %, sobre el objetivo 65-75 %. Flojo (fr 6) 30/0/0/20 %, media 12.5 %, dentro de lo esperado (<= 20 %).
 - Con dano del jefe 27 (60 partidas/cepa): competente 80/63/63/82 %, media 72 %. Dentro del objetivo; el jefe sigue siendo la palanca de dificultad. Diferencia entre cepas (~18 puntos) dentro del ruido (+-6).
 - Cambios: Config.Enemigos.Leucocito.Dano 24 -> 27 y el mismo valor en tools/sim_balance.py. Flojo no re-medido tras el cambio.
+
+## 2026-12-13 - Balance de cilios: dano 4 + 1.5/nivel -> 4 + 1.8/nivel
+- Con jefe 27 y vel 18, Cilios competente (fr 9, 80 partidas) 61 % frente a 63-82 % de las otras cepas (objetivo medio ~72 %). Es la cepa mas baja.
+- Pruebas (solo Cilios, pendiente/nivel): 1.5 -> 61 %; 1.7 -> 66 % (120 p.); 1.8 -> 82 %; 2.0 -> 76 %; 2.5 -> 84 %; base 5 + 2.2 -> 86 %. Radio base 6 -> 7.5: 55 % (sin mejora; el bot huye de lo cercano). Ruido +-5-8 puntos.
+- Elegido 1.8 (media de las pruebas 1.7-2.0 ~ 74 %). Cambios: Cliente (st.cilios.dano) y tools/sim_balance.py; nuevos parametros de prueba cil_r, cil_b, cil_k.
