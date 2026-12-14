@@ -46,7 +46,9 @@ selene src
 | `ComprarMejora`, `ComprarCepa`, `ElegirCepa` | Cliente → Servidor | Compras y selección permanente en `DataStore` |
 | `RunIniciada`, `RunTerminada` | Cliente → Servidor | Deshabilitados (solo registran advertencia; no otorgan recompensas) |
 
-## Estructura
+## Estructura modular
+
+Consulta [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) para el detalle completo de dependencias y flujo de red.
 
 ```
 src/
@@ -56,20 +58,29 @@ src/
     Assets.luau                Ids de sprites y sonidos
     Sonido.luau                Reproductor de audio con límites de frecuencia (solo cliente)
   server/
-    Servidor.server.luau       Placa de Petri, remotos, DataStore y arranque de PartidaPvP
+    Servidor.server.luau       Bootstrap del servidor (orquesta Servicios/)
     Servicios/
+      RemotosPvP.luau          Creación controlada de BacteriasRemotos sin duplicados
+      MundoArena.luau          Iluminación, placa de Petri y bloqueo físico de avatares
+      DatosJugador.luau        DataStore Bacterias_v1, compras y bloqueo de remotos PvE
       PartidaPvP.luau          Ciclo de partida, reloj fijo 20 Hz y broadcast 12 Hz
       SimulacionPvP.luau       Tablas de estado autoritativo, snapshots y clasificación
       MovimientoPvP.luau       Validación anti-trampa, movimiento X-Z y reaparición segura
       CombatePvP.luau          Ataque automático, proyectiles segmento-círculo y daño
   client/
-    Cliente.client.luau        Punto de entrada (`MODO_PVP = true` delega a ControladorPvP)
-    ControladorPvP.luau        Orquestador de red, audio y bucle RenderStepped
-    EntradaPvP.luau            Lectura WASD/joystick y envío limitado a 15 Hz
-    RenderizadorPvP.luau       Renderizado con BulkMoveTo, pooling, interpolación y ocultación de avatares
-    InterfazPvP.luau           HUD PvP autoritativo y tabla de posiciones
+    Cliente.client.luau        Bootstrap del cliente (`MODO_PVP = true` → PvP/ControladorPvP)
+    PvP/
+      ControladorPvP.luau      Orquestador de red, audio y bucle RenderStepped
+      EntradaPvP.luau          Lectura WASD/joystick y envío limitado a 15 Hz
+      RenderizadorPvP.luau     Renderizado con BulkMoveTo, interpolación y cámara cenital
+      InterfazPvP.luau         HUD PvP autoritativo y tabla de posiciones
+    Modulos/
+      PoolPiezas.luau          Pool reutilizable de discos Part + sprites SurfaceGui
+      OcultarAvatares.luau     Ocultación de avatares de Roblox para todos los jugadores
+      LegadoPvE.luau           Prototipo PvE archivado (inactivo en modo PvP)
 tools/sim_balance.py           Simulador legado PvE
 docs/
+  ARQUITECTURA.md              Guía detallada de la arquitectura modular y flujo de red
   BALANCE.md                   Notas de balance del prototipo PvE
   ARTE_SPRITES.md              Guía de sprites
 CHANGELOG.md                   Historial de cambios

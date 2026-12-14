@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 2026-12-14 — Refactorización modular y estabilidad en Studio (`feature/pvp-authoritative-core`)
+
+- **Arquitectura modular en servidor (`src/server/Servicios/`):** extraídos `RemotosPvP.luau`, `MundoArena.luau` y `DatosJugador.luau`; `Servidor.server.luau` queda como punto de entrada limpio de ~19 líneas.
+- **Arquitectura modular en cliente (`src/client/PvP/` y `src/client/Modulos/`):** movidos los módulos PvP a `src/client/PvP/`, extraídos `Modulos/PoolPiezas.luau` y `Modulos/OcultarAvatares.luau`, y encapsulado el código legado en `Modulos/LegadoPvE.luau` (inactivo con `MODO_PVP = true`), dejando `Cliente.client.luau` como bootstrap de ~19 líneas.
+- **Estabilidad en Studio:** `DatosJugador.luau` omite `GetDataStore` en lugares locales sin publicar (`game.GameId == 0`) y `default.project.json` configura `TextChatService` con `Chat.LoadDefaultChat = false` para eliminar la excepción heredada `ChatMain:970`.
+- **Documentación:** añadida guía completa en `docs/ARQUITECTURA.md` y actualizado `README.md`.
+
 ## 2026-12-14 — Núcleo multijugador PvP autoritativo (`feature/pvp-authoritative-core`)
 
 - **Configuración centralizada (`src/shared/PvPConfig.luau`):** única fuente de verdad para ciclo de partida (`2–4` jugadores, `5 s` cuenta regresiva, `180 s` ronda, `8 s` resultados), simulación (`20 Hz`), snapshots (`12 Hz`), entrada (`15 Hz`), arena (`190`), movimiento (`18`), vida (`100`), reaparición (`3 s`), protección (`2 s`) y combate (`20` daño, `1` disp/s, `85` studs, proyectil `75` studs/s).
