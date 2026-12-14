@@ -1,12 +1,11 @@
 --[[
 	RenderizadorPvP.luau
 	Representación visual independiente del estado autoritativo:
-	- Dibuja bacterias (propias y remotas) y proyectiles con object pooling + BulkMoveTo.
+	- Dibuja bacterias (propias y remotas) y proyectiles con PoolPiezas + BulkMoveTo.
 	- Interpola jugadores remotos y aplica predicción visual ligera corregida al jugador local.
-	- Oculta los avatares humanos de Roblox para todos los jugadores y mantiene la cámara cenital.
+	- Mantiene la cámara cenital fija y delega la ocultación de avatares a OcultarAvatares.
 ]]
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -14,6 +13,10 @@ local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
 local Assets = require(carpetaShared:WaitForChild("Assets"))
 local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
 local Sonido = require(carpetaShared:WaitForChild("Sonido"))
+
+local modulos = script.Parent.Parent:WaitForChild("Modulos")
+local PoolPiezas = require(modulos:WaitForChild("PoolPiezas"))
+local OcultarAvatares = require(modulos:WaitForChild("OcultarAvatares"))
 
 local RenderizadorPvP = {}
 
@@ -55,46 +58,6 @@ type EfectoPop = {
 	duracion: number,
 }
 
-local function spriteDe(nombre: string): string?
-	local id = Assets.Sprites[nombre]
-	if not id or id == "" then
-		return nil
-	end
-	if string.find(id, "rbxassetid://", 1, true) then
-		return id
-	end
-	return "rbxassetid://" .. id
-end
-
-local function aplicarSprite(p: Part, sprite: string?)
-	local gui = p:FindFirstChild("Sprite") :: SurfaceGui?
-	if sprite then
-		if not gui then
-			gui = Instance.new("SurfaceGui")
-			gui.Name = "Sprite"
-			gui.Face = Enum.NormalId.Right
-			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-			gui.CanvasSize = Vector2.new(128, 128)
-			gui.LightInfluence = 0
-			gui.Parent = p
-
-			local img = Instance.new("ImageLabel")
-			img.Name = "Img"
-			img.Size = UDim2.fromScale(1, 1)
-			img.BackgroundTransparency = 1
-			img.Rotation = Assets.RotacionSprite
-			img.Parent = gui
-		end
-		local img = (gui :: SurfaceGui):FindFirstChild("Img") :: ImageLabel
-		img.Image = sprite
-		img.ImageColor3 = Color3.new(1, 1, 1);
-		(gui :: SurfaceGui).Enabled = true
-		p.Transparency = 1
-	elseif gui then
-		gui.Enabled = false
-	end
-end
-
 local function crearEtiquetaBacteria(cuerpo: Part, nombre: string): (BillboardGui, TextLabel, Frame)
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EtiquetaPvP"
@@ -132,70 +95,31 @@ local function crearEtiquetaBacteria(cuerpo: Part, nombre: string): (BillboardGu
 end
 
 function RenderizadorPvP.crear(localUserId: number)
-	local carpeta = Workspace:FindFirstChild("BacteriasPvPLocal") :: Folder?
-	if carpeta then
-		carpeta:Destroy()
+	local existente = Workspace:FindFirstChild("BacteriasPvPLocal")
+	if existente then
+		existente:Destroy()
 	end
-	carpeta = Instance.new("Folder")
+	local carpeta = Instance.new("Folder")
 	carpeta.Name = "BacteriasPvPLocal"
 	carpeta.Parent = Workspace
 
-	local libres: { Part } = {}
+	local pool = PoolPiezas.crear(carpeta)
+	local ocultador = OcultarAvatares.iniciar()
+
 	local bacterias: { [number]: VisualBacteria } = {}
 	local partesProyectil: { Part } = {}
 	local pops: { EfectoPop } = {}
 	local ultimoSnapshot: any = nil
 	local tiempoSnapshot = 0
 	local idsProyectilesVistos: { [number]: boolean } = {}
-	local conexiones: { RBXScriptConnection } = {}
 
-	local spriteJugador = spriteDe("Jugador")
-	local spriteEspora = spriteDe("Espora")
+	local spriteJugador = PoolPiezas.spriteDe("Jugador")
+	local spriteEspora = PoolPiezas.spriteDe("Espora")
 	local escalaJugador = if spriteJugador then (Assets.Escala.Jugador or 1) else 1
 	local escalaEspora = if spriteEspora then (Assets.Escala.Espora or 1) else 1
 
-	local function obtenerParte(
-		diametro: number,
-		color: Color3,
-		transparencia: number?,
-		sprite: string?
-	): Part
-		local p = table.remove(libres)
-		if not p then
-			p = Instance.new("Part")
-			p.Shape = Enum.PartType.Cylinder
-			p.Anchored = true
-			p.CanCollide = false
-			p.CanTouch = false
-			p.CanQuery = false
-			p.CastShadow = false
-			p.Material = Enum.Material.SmoothPlastic
-			p.TopSurface = Enum.SurfaceType.Smooth
-			p.BottomSurface = Enum.SurfaceType.Smooth
-		end
-		p.Size = Vector3.new(0.45, diametro, diametro)
-		p.Color = color
-		p.Transparency = transparencia or 0
-		aplicarSprite(p, sprite)
-		p.Parent = carpeta
-		return p
-	end
-
-	local function soltarParte(p: Part?)
-		if not p then
-			return
-		end
-		aplicarSprite(p, nil)
-		local bb = p:FindFirstChild("EtiquetaPvP")
-		if bb then
-			bb:Destroy()
-		end
-		p.Parent = nil
-		table.insert(libres, p)
-	end
-
 	local function crearPop(x: number, z: number, color: Color3)
-		local p = obtenerParte(2, color, 0.25, nil)
+		local p = pool.obtener(2, color, 0.25, nil)
 		table.insert(pops, {
 			parte = p,
 			x = x,
@@ -207,55 +131,14 @@ function RenderizadorPvP.crear(localUserId: number)
 		})
 	end
 
-	local function ocultarInstancia(inst: Instance)
-		if inst:IsA("BasePart") or inst:IsA("Decal") then
-			(inst :: any).Transparency = 1
-			if inst:IsA("BasePart") then
-				inst.CanCollide = false
-			end
-		end
-	end
-
-	local function ocultarPersonaje(personaje: Model)
-		for _, desc in ipairs(personaje:GetDescendants()) do
-			ocultarInstancia(desc)
-		end
-		table.insert(conexiones, personaje.DescendantAdded:Connect(ocultarInstancia))
-		local hum = personaje:FindFirstChildOfClass("Humanoid")
-		if hum then
-			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		else
-			table.insert(
-				conexiones,
-				personaje.ChildAdded:Connect(function(hijo)
-					if hijo:IsA("Humanoid") then
-						hijo.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-					end
-				end)
-			)
-		end
-	end
-
-	local function observarJugador(player: Player)
-		table.insert(conexiones, player.CharacterAdded:Connect(ocultarPersonaje))
-		if player.Character then
-			ocultarPersonaje(player.Character)
-		end
-	end
-
-	for _, player in ipairs(Players:GetPlayers()) do
-		observarJugador(player)
-	end
-	table.insert(conexiones, Players.PlayerAdded:Connect(observarJugador))
-
 	local function eliminarVisualBacteria(uid: number)
 		local b = bacterias[uid]
 		if not b then
 			return
 		end
-		soltarParte(b.cuerpo)
-		soltarParte(b.nucleo)
-		soltarParte(b.escudo)
+		pool.soltar(b.cuerpo)
+		pool.soltar(b.nucleo)
+		pool.soltar(b.escudo)
 		bacterias[uid] = nil
 	end
 
@@ -264,11 +147,11 @@ function RenderizadorPvP.crear(localUserId: number)
 			eliminarVisualBacteria(uid)
 		end
 		for i = #partesProyectil, 1, -1 do
-			soltarParte(partesProyectil[i])
+			pool.soltar(partesProyectil[i])
 			partesProyectil[i] = nil
 		end
 		for i = #pops, 1, -1 do
-			soltarParte(pops[i].parte)
+			pool.soltar(pops[i].parte)
 			pops[i] = nil
 		end
 		table.clear(idsProyectilesVistos)
@@ -276,16 +159,16 @@ function RenderizadorPvP.crear(localUserId: number)
 	end
 
 	local function asegurarVisualBacteria(s: any): VisualBacteria
-		local existente = bacterias[s.id]
-		if existente then
-			return existente
+		local prev = bacterias[s.id]
+		if prev then
+			return prev
 		end
 
 		local colorBase = PvPConfig.ColoresJugadores[s.c] or PvPConfig.ColoresJugadores[1]
 		local diam = PvPConfig.RadioBacteria * 2 * escalaJugador
-		local cuerpo = obtenerParte(diam, colorBase, 0, spriteJugador)
-		local nucleo = obtenerParte(PvPConfig.RadioBacteria * 0.85, COLOR_NUCLEO, 0, nil)
-		local escudo = obtenerParte(PvPConfig.RadioBacteria * 2.7, COLOR_ESCUDO, 0.6, nil)
+		local cuerpo = pool.obtener(diam, colorBase, 0, spriteJugador)
+		local nucleo = pool.obtener(PvPConfig.RadioBacteria * 0.85, COLOR_NUCLEO, 0, nil)
+		local escudo = pool.obtener(PvPConfig.RadioBacteria * 2.7, COLOR_ESCUDO, 0.6, nil)
 		local bb, lbl, relleno = crearEtiquetaBacteria(cuerpo, s.n)
 
 		local nuevo: VisualBacteria = {
@@ -402,13 +285,11 @@ function RenderizadorPvP.crear(localUserId: number)
 		for uid, b in pairs(bacterias) do
 			if b.vivo then
 				if uid == localUserId and enCombate then
-					-- Predicción visual ligera + corrección continua hacia la posición autoritativa
 					b.visX += localDirX * PvPConfig.VelocidadBase * dt
 					b.visZ += localDirZ * PvPConfig.VelocidadBase * dt
 					local errX = b.objX - b.visX
 					local errZ = b.objZ - b.visZ
-					local errSq = errX * errX + errZ * errZ
-					if errSq > 144 then
+					if errX * errX + errZ * errZ > 144 then
 						b.visX = b.objX
 						b.visZ = b.objZ
 					else
@@ -424,7 +305,6 @@ function RenderizadorPvP.crear(localUserId: number)
 						b.visZ *= fac
 					end
 				else
-					-- Interpolación suave para jugadores remotos
 					local dx = b.objX - b.visX
 					local dz = b.objZ - b.visZ
 					if dx * dx + dz * dz > 324 then
@@ -485,7 +365,6 @@ function RenderizadorPvP.crear(localUserId: number)
 			end
 		end
 
-		-- Proyectiles autoritativos extrapolados visualmente entre snapshots
 		local projLista = if ultimoSnapshot then ultimoSnapshot.p else {}
 		local dtExtrap = math.min(0.12, math.max(0, ahora - tiempoSnapshot))
 		local totalProj = #projLista
@@ -495,26 +374,23 @@ function RenderizadorPvP.crear(localUserId: number)
 			local p = projLista[i]
 			local parte = partesProyectil[i]
 			if not parte then
-				parte = obtenerParte(diamProj, COLOR_PROYECTIL, 0, spriteEspora)
+				parte = pool.obtener(diamProj, COLOR_PROYECTIL, 0, spriteEspora)
 				partesProyectil[i] = parte
 			end
 			parte.Size = Vector3.new(0.4, diamProj, diamProj)
-			local px = p.x + p.vx * dtExtrap
-			local pz = p.z + p.vz * dtExtrap
-			poner(parte, px, pz, 1.55)
+			poner(parte, p.x + p.vx * dtExtrap, p.z + p.vz * dtExtrap, 1.55)
 		end
 
 		for i = #partesProyectil, totalProj + 1, -1 do
-			soltarParte(partesProyectil[i])
+			pool.soltar(partesProyectil[i])
 			partesProyectil[i] = nil
 		end
 
-		-- Efectos de eliminación
 		for i = #pops, 1, -1 do
 			local pop = pops[i]
 			local prog = (ahora - pop.inicio) / pop.duracion
 			if prog >= 1 then
-				soltarParte(pop.parte)
+				pool.soltar(pop.parte)
 				table.remove(pops, i)
 			else
 				local d = pop.radio * 2 * (1 + prog * 1.4)
@@ -541,14 +417,10 @@ function RenderizadorPvP.crear(localUserId: number)
 	end
 
 	function api.destruir()
-		for _, conn in ipairs(conexiones) do
-			conn:Disconnect()
-		end
-		table.clear(conexiones)
+		ocultador.destruir()
 		limpiarTodo()
-		if carpeta then
-			carpeta:Destroy()
-		end
+		pool.destruir()
+		carpeta:Destroy()
 	end
 
 	return api
