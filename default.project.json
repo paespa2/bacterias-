@@ -1,0 +1,17 @@
+{
+  "name": "colonia-mutacion",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Bacterias": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Servidor": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Cliente": { "$path": "src/client" }
+      }
+    }
+  }
+}
