@@ -1,9 +1,15 @@
 --[[
 	Cliente.client.luau
-	Colonia: Mutación. Simulación 2D estilo Vampire Survivors, vista cenital.
-	Todo se simula con tablas en el cliente y se dibuja con discos (Parts locales);
-	el servidor solo recibe el resultado final.
+	Colonia: Mutación. Punto de entrada del cliente.
+	En MODO_PVP delega toda la ejecución a ControladorPvP y evita iniciar el bucle PvE legado.
 ]]
+
+local MODO_PVP = true
+if MODO_PVP then
+	local ControladorPvP = require(script.Parent:WaitForChild("ControladorPvP"))
+	ControladorPvP.iniciar()
+	return
+end
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
