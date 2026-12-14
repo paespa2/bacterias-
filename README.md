@@ -30,9 +30,14 @@ selene src
 
 ## Arquitectura PvP autoritativa
 
-- **Ciclo de partida (`PartidaPvP.luau`):** máquina de estados en el servidor `Waiting → Countdown (5 s) → Running (180 s) → Finished (8 s) → Waiting`. Admite de 2 a 4 participantes; los jugadores adicionales o que ingresan en mitad de una ronda permanecen como espectadores hasta la siguiente ronda.
-- **Movimiento autoritativo (`MovimientoPvP.luau`):** el cliente solo envía vectores de dirección `(dx, dz)` a un máximo de 15 Hz. El servidor valida tipo, finitud (`NaN`/`Inf`), magnitud, límite de frecuencia y normaliza diagonales; avanza a paso fijo de 20 Hz dentro del radio de la arena (`190` studs) y detiene el movimiento tras inactividad.
-- **Combate autoritativo (`CombatePvP.luau`):** cada segundo, cada bacteria viva dispara al enemigo vivo más cercano dentro de `85` studs (`20` de daño, proyectil a `75` studs/s). La detección de impacto usa intersección segmento-círculo para evitar atravesar objetivos entre pasos.
+- **Ciclo de partida (`PartidaPvP.luau`):** máquina de estados en el servidor `Waiting → Countdown (5 s) → Running (180 s) → Finished (8 s) → Waiting`. Admite de 2 a 4 participantes; los jugadores adicionales o que ingresan en mitad de una ronda permanecen como espectadores hasta la siguiente ronda. Con 1 solo jugador en `Waiting`, la bacteria local ya aparece en modo práctica para recorrer el mapa sin iniciar la ronda hasta que llegue un 2.º jugador.
+- **Movimiento autoritativo (`MovimientoPvP.luau`):** el cliente solo envía vectores de dirección `(dx, dz)` a un máximo de 15 Hz. El servidor valida tipo, finitud (`NaN`/`Inf`), magnitud, límite de frecuencia y normaliza diagonales; avanza a paso fijo de 20 Hz dentro del radio de la arena (`190` studs), aplica penalización en biopelícula (`-20%`) y detiene el movimiento tras inactividad.
+- **Combate autoritativo (`CombatePvP.luau`):** cada segundo (o `1.20/s` con mejora de Núcleo ATP), cada bacteria viva dispara al enemigo vivo más cercano dentro de `85` studs (`20` de daño, proyectil a `75` studs/s). La detección de impacto usa intersección segmento-círculo para evitar atravesar objetivos entre pasos.
+- **Objetivos y terreno ambiental (`InteraccionMapaPvP.luau`):**
+  - **Núcleo ATP central (`R = 16`):** captura en `3 s` (se congela si hay disputa), otorga `+20%` de velocidad de ataque durante `8 s` y entra en enfriamiento de `20 s`.
+  - **4 Reservorios de nutrientes (`R = 5.5`):** curan `+20` de vida (sin superar `100` ni consumirse con vida llena) y reaparecen en `18 s`.
+  - **2 Zonas de biopelícula:** áreas orgánicas multilóbulo que reducen la velocidad en `20%` sin acumulación.
+  - **2 Zonas tóxicas:** depósitos irregulares que tras `0.75 s` infligen `4` de daño/s sin acumulación.
 - **Muerte y reaparición:** al llegar a `0` de vida se limpian los proyectiles activos del jugador muerto, se registra la eliminación al atacante y reaparece tras `3 s` en una posición separada de los enemigos con `2 s` de protección contra daño.
 - **Cierre de vulnerabilidad PvE:** los remotos legados `RunIniciada` y `RunTerminada` ya no otorgan ADN ni actualizan récords desde el cliente; el `DataStore` existente (`Bacterias_v1`) y las compras de mejoras/cepas se conservan intactos.
 
@@ -62,9 +67,11 @@ src/
     Servicios/
       RemotosPvP.luau          Creación controlada de BacteriasRemotos sin duplicados
       MundoArena.luau          Orquestador idempotente de Workspace.ColoniaArena y bloqueo de avatares
-      GeneradorSuperficie.luau  Placa de Petri, borde multicapa, 4 regiones, patrones, spawns y fondo
-      GeneradorColonias.luau    Colonias ambientales deterministas (bacilos, biofilm, espirales, cocos)
-      GeneradorDecoracion.luau  Filamentos orgánicos curvos, nutrientes, microcristales y microburbujas
+      GeneradorSuperficie.luau  Placa de Petri bioluminiscente oscura, borde, patrones, spawns y fondo
+      GeneradorObjetivos.luau   Núcleo ATP, 4 reservorios, 2 zonas de biopelícula y 2 depósitos tóxicos
+      GeneradorColonias.luau    Identidad orgánica de los 4 sectores (Nutrientes, Biofilm, Toxina, Colonia)
+      GeneradorDecoracion.luau  Filamentos orgánicos curvos, partículas del jardín y microburbujas
+      InteraccionMapaPvP.luau   Mecánicas autoritativas de Núcleo ATP, reservorios, biopelícula y toxina
       DatosJugador.luau        DataStore Bacterias_v1, compras y bloqueo de remotos PvE
       PartidaPvP.luau          Ciclo de partida, reloj fijo 20 Hz y broadcast 12 Hz
       SimulacionPvP.luau       Tablas de estado autoritativo, snapshots y clasificación
@@ -75,8 +82,9 @@ src/
     PvP/
       ControladorPvP.luau      Orquestador de red, audio y bucle RenderStepped
       EntradaPvP.luau          Lectura WASD/joystick y envío limitado a 15 Hz
-      RenderizadorPvP.luau     Renderizado con BulkMoveTo, interpolación y cámara cenital dual (340/95 studs)
-      InterfazPvP.luau         HUD PvP autoritativo y tabla de posiciones
+      RenderizadorPvP.luau     Renderizado con BulkMoveTo, auras de estado, interpolación y cámara dual
+      RenderizadorMapaPvP.luau Animación en vivo de Núcleo ATP, reservorios y zonas tóxicas
+      InterfazPvP.luau         HUD PvP autoritativo, leyenda del mapa, alertas y tabla de posiciones
     Modulos/
       PoolPiezas.luau          Pool reutilizable de discos Part + sprites SurfaceGui
       OcultarAvatares.luau     Ocultación de avatares de Roblox para todos los jugadores

@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 2026-12-14 — Rediseño bioluminiscente del mapa y mecánicas ambientales autoritativas (`feature/pvp-authoritative-core`)
+
+- **Rediseño visual (`GeneradorSuperficie.luau`, `GeneradorObjetivos.luau`, `GeneradorColonias.luau`, `GeneradorDecoracion.luau`):**
+  - Eliminados los 4 discos pastel superpuestos; sustituidos por agar oscuro bioluminiscente de alto contraste (`Workspace.ColoniaArena` con 11 subcarpetas y `280` piezas estáticas no colisionables) y 4 sectores diferenciados (Jardín de nutrientes NE, Bosque de biopelícula NW, Depósitos tóxicos SE y Colonia bacteriana SW).
+- **Mecánicas ambientales autoritativas en servidor (`InteraccionMapaPvP.luau`, `PvPConfig.Mapa`, `SimulacionPvP.luau`, `MovimientoPvP.luau`, `CombatePvP.luau`):**
+  - **`NucleoATP` central (`R = 16`):** captura en `3 s`, congelación en disputa, mejora temporal de `+20%` velocidad de ataque por `8 s` y enfriamiento de `20 s`.
+  - **4 Reservorios de nutrientes (`R = 5.5`):** curan `+20` de vida (sin superar `100` ni consumirse a vida llena) y reaparecen a los `18 s`.
+  - **2 Zonas de biopelícula multilóbulo:** reducen un `20%` la velocidad de movimiento sin acumulación.
+  - **2 Depósitos tóxicos multilóbulo:** tras `0.75 s` aplican `4` de daño por segundo sin acumulación y detienen el daño al salir o morir; las reapariciones evitan zonas peligrosas.
+- **Práctica solitaria en `Waiting` (`PartidaPvP.luau`, `ControladorPvP.luau`, `RenderizadorPvP.luau`):** con `1` solo jugador se genera su bacteria controlable con cámara de combate (`95` studs) para recorrer el mapa sin iniciar la ronda hasta que entre un segundo participante (momento en que la arena se reinicia limpiamente).
+- **Retroalimentación visual y HUD (`RenderizadorMapaPvP.luau`, `RenderizadorPvP.luau`, `InterfazPvP.luau`):** animación del Núcleo ATP y reservorios, auras sobre las bacterias (buff dorado, biopelícula turquesa, toxina magenta), leyenda compacta del mapa y alertas breves auto-ocultables.
+
 ## 2026-12-14 — Primer mapa microscópico real (`ColoniaArena`) y cámara dual (`feature/pvp-authoritative-core`)
 
 - **Escenario `Workspace.ColoniaArena` (`MundoArena.luau`, `GeneradorSuperficie.luau`, `GeneradorColonias.luau`, `GeneradorDecoracion.luau`):**
