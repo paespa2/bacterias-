@@ -128,7 +128,7 @@ function ControladorPvP.iniciar()
 				and localVivo
 			entrada.actualizar(puedeMoverse)
 			local dx, dz = entrada.obtenerDireccionLocal()
-			renderizador.dibujar(dt, dx, dz, puedeMoverse)
+			renderizador.dibujar(dt, dx, dz, puedeMoverse, estadoActual)
 		end)
 	)
 end

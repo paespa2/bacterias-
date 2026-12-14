@@ -112,6 +112,9 @@ function RenderizadorPvP.crear(localUserId: number)
 	local ultimoSnapshot: any = nil
 	local tiempoSnapshot = 0
 	local idsProyectilesVistos: { [number]: boolean } = {}
+	local camActualX = 0
+	local camActualY = PvPConfig.AlturaCamaraGeneral
+	local camActualZ = 0
 
 	local spriteJugador = PoolPiezas.spriteDe("Jugador")
 	local spriteEspora = PoolPiezas.spriteDe("Espora")
@@ -266,7 +269,13 @@ function RenderizadorPvP.crear(localUserId: number)
 		limpiarTodo()
 	end
 
-	function api.dibujar(dt: number, localDirX: number, localDirZ: number, enCombate: boolean)
+	function api.dibujar(
+		dt: number,
+		localDirX: number,
+		localDirZ: number,
+		enCombate: boolean,
+		estadoPartida: string?
+	)
 		local ahora = os.clock()
 		local listaPartes: { Part } = {}
 		local listaCFs: { CFrame } = {}
@@ -278,8 +287,8 @@ function RenderizadorPvP.crear(localUserId: number)
 			listaCFs[n] = CFrame.new(x, Y_BASE + yOffset, z) * ROT
 		end
 
-		local camX = 0
-		local camZ = 0
+		local objetivoCamX = 0
+		local objetivoCamZ = 0
 		local camFijada = false
 
 		for uid, b in pairs(bacterias) do
@@ -347,12 +356,12 @@ function RenderizadorPvP.crear(localUserId: number)
 				poner(b.escudo, b.visX, b.visZ, if b.protegido then 1.1 else -40)
 
 				if uid == localUserId then
-					camX = b.visX
-					camZ = b.visZ
+					objetivoCamX = b.visX
+					objetivoCamZ = b.visZ
 					camFijada = true
 				elseif not camFijada then
-					camX = b.visX
-					camZ = b.visZ
+					objetivoCamX = b.visX
+					objetivoCamZ = b.visZ
 				end
 			else
 				b.etiqueta.Enabled = false
@@ -404,13 +413,28 @@ function RenderizadorPvP.crear(localUserId: number)
 			Workspace:BulkMoveTo(listaPartes, listaCFs, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 
+		local estado = estadoPartida
+			or (if enCombate then PvPConfig.Estados.Running else PvPConfig.Estados.Waiting)
+		local esVistaCombate = (estado == PvPConfig.Estados.Running)
+		local objetivoY = if esVistaCombate
+			then PvPConfig.AlturaCamaraCombate
+			else PvPConfig.AlturaCamaraGeneral
+		local objetivoX = if esVistaCombate then objetivoCamX else 0
+		local objetivoZ = if esVistaCombate then objetivoCamZ else 0
+
+		local mezcla = 1 - math.exp(-PvPConfig.VelocidadTransicionCamara * math.max(dt, 0))
+		camActualY += (objetivoY - camActualY) * mezcla
+		local mezclaPos = if esVistaCombate then 1 - math.exp(-10 * math.max(dt, 0)) else mezcla
+		camActualX += (objetivoX - camActualX) * mezclaPos
+		camActualZ += (objetivoZ - camActualZ) * mezclaPos
+
 		local camara = Workspace.CurrentCamera
 		if camara then
 			camara.CameraType = Enum.CameraType.Scriptable
 			camara.FieldOfView = 70
 			camara.CFrame = CFrame.lookAt(
-				Vector3.new(camX, PvPConfig.AlturaCamara, camZ),
-				Vector3.new(camX, 0, camZ),
+				Vector3.new(camActualX, camActualY, camActualZ),
+				Vector3.new(camActualX, 0, camActualZ),
 				Vector3.new(0, 0, -1)
 			)
 		end
