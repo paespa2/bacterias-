@@ -131,3 +131,7 @@
 - Assets.MaxSpritesTotal = 320 y Assets.SpritesBajaPrioridad: con 320 sprites activos, Fago/Gema/GemaVida/Espora/Cilio nuevos se dibujan como disco de color. Jugador, Capsula, Macrofago, Leucocito y Aliada nunca se recortan.
 - Motivo: cada sprite es un SurfaceGui; en el peor caso (260 enemigos + 350 gemas + proyectiles) habria 600+. Sin probar en Studio: ajustar el 320 midiendo FPS con sprites reales.
 - Cliente: contador spritesActivos; soltarParte limpia el sprite al devolver la parte al pool.
+
+## 2026-12-13 - Balance de sonidos: musica baja con los efectos grandes
+- Assets.Sonidos: SubirNivel, Jefe, Evolucion, Victoria y Derrota llevan BajaMusica = true. Al sonar, la musica baja a Assets.Musica.VolumenBajado (0.08) y vuelve a Volumen (0.25) en Recupera (1.5 s) con un tween.
+- Motivo: los efectos importantes (volumen 0.6-0.7) competian con la musica y con el ruido continuo de combate. Valores sin probar con audio real.

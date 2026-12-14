@@ -64,17 +64,18 @@ Assets.Sonidos = {
 	Impacto = { Id = "", Volumen = 0.15, Variacion = 0.15, Intervalo = 0.16 },
 	Muerte = { Id = "", Volumen = 0.25, Variacion = 0.15, Intervalo = 0.12 },
 	Gema = { Id = "", Volumen = 0.2, Variacion = 0.2, Intervalo = 0.12 },
-	SubirNivel = { Id = "", Volumen = 0.6, Variacion = 0, Intervalo = 0.3 },
+	SubirNivel = { Id = "", Volumen = 0.6, Variacion = 0, Intervalo = 0.3, BajaMusica = true },
 	DanoJugador = { Id = "", Volumen = 0.5, Variacion = 0.08, Intervalo = 0.1 },
-	Jefe = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1 },
-	Evolucion = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 0.5 },
+	Jefe = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
+	Evolucion = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 0.5, BajaMusica = true },
 	Reaparicion = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 0.5 },
-	Victoria = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1 },
-	Derrota = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1 },
+	Victoria = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
+	Derrota = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
 	Clic = { Id = "", Volumen = 0.4, Variacion = 0.05, Intervalo = 0.05 },
 }
 
 -- Música de fondo (en bucle durante la partida).
-Assets.Musica = { Id = "", Volumen = 0.25 }
+-- Al sonar un efecto con BajaMusica = true, la musica baja a VolumenBajado y vuelve en Recupera s.
+Assets.Musica = { Id = "", Volumen = 0.25, VolumenBajado = 0.08, Recupera = 1.5 }
 
 return Assets

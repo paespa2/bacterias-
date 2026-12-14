@@ -6,6 +6,7 @@
 
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Assets = require(script.Parent:WaitForChild("Assets"))
 
@@ -20,6 +21,7 @@ local voces: { [string]: { Sound } } = {}
 local turno: { [string]: number } = {}
 local ultimo: { [string]: number } = {}
 local musica: Sound? = nil
+local tweenMusica: Tween? = nil
 local silenciado = false
 local musicaActiva = false
 
@@ -70,6 +72,23 @@ local function inicializar()
 	end
 end
 
+-- Baja la música de golpe y la devuelve poco a poco, para que los efectos grandes se oigan
+local function bajarMusica()
+	if not musica then
+		return
+	end
+	if tweenMusica then
+		tweenMusica:Cancel()
+	end
+	musica.Volume = Assets.Musica.VolumenBajado
+	tweenMusica = TweenService:Create(
+		musica,
+		TweenInfo.new(Assets.Musica.Recupera, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Volume = Assets.Musica.Volumen }
+	)
+	tweenMusica:Play()
+end
+
 function Sonido.reproducir(nombre: string)
 	if silenciado then
 		return
@@ -89,10 +108,17 @@ function Sonido.reproducir(nombre: string)
 	local s = lista[i]
 	s.PlaybackSpeed = 1 + (math.random() * 2 - 1) * def.Variacion
 	s:Play()
+	if def.BajaMusica then
+		bajarMusica()
+	end
 end
 
 function Sonido.iniciarMusica()
 	musicaActiva = true
+	if musica and tweenMusica then
+		tweenMusica:Cancel()
+		musica.Volume = Assets.Musica.Volumen
+	end
 	if musica and not silenciado then
 		musica:Play()
 	end
