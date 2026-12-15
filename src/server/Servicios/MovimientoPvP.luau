@@ -27,6 +27,7 @@ export type Participante = {
 	dirActualZ: number,
 	ultimaSecuenciaRecibida: number,
 	ultimaSecuenciaProcesada: number,
+	generacionSpawn: number,
 	vida: number,
 	vidaMax: number,
 	vivo: boolean,

@@ -2,12 +2,13 @@
 	PartidaPvP.luau
 	Servicio autoritativo del ciclo de partida PvP:
 	Waiting -> Countdown (5 s) -> Running (180 s) -> Finished (8 s) -> Waiting.
-	Controla participantes (2..4), espectadores, reloj fijo (20 Hz) y snapshots (12 Hz).
+	Controla participantes (2..4), espectadores, reloj fijo (20 Hz) y snapshots (20 Hz reales).
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
 local SimulacionPvP = require(script.Parent:WaitForChild("SimulacionPvP"))
@@ -21,8 +22,14 @@ export type ContextoPartida = {
 	inicioFase: number,
 	tiempoFase: number,
 	acumulador: number,
+	acumuladorSnapshot: number,
 	ultimoSnapshot: number,
 	reloj: number,
+	tiempoRecortado: number,
+	pasosTotales: number,
+	snapshotsEnviados: number,
+	costoPasoMs: number,
+	costoSnapMs: number,
 	sim: SimulacionPvP.EstadoSim,
 	conectados: { { userId: number, nombre: string } },
 	esParticipante: { [number]: boolean },
@@ -37,8 +44,14 @@ local function crearContextoInicial(ahora: number): ContextoPartida
 		inicioFase = ahora,
 		tiempoFase = 0,
 		acumulador = 0,
+		acumuladorSnapshot = 0,
 		ultimoSnapshot = 0,
 		reloj = ahora,
+		tiempoRecortado = 0,
+		pasosTotales = 0,
+		snapshotsEnviados = 0,
+		costoPasoMs = 0,
+		costoSnapMs = 0,
 		sim = SimulacionPvP.crearEstado(),
 		conectados = {},
 		esParticipante = {},
@@ -123,6 +136,7 @@ local function finalizarRonda(ctx: ContextoPartida, motivo: string)
 	ctx.inicioFase = ctx.reloj
 	ctx.tiempoFase = 0
 	ctx.acumulador = 0
+	ctx.acumuladorSnapshot = 0
 end
 
 local function volverAEsperar(ctx: ContextoPartida)
@@ -130,6 +144,7 @@ local function volverAEsperar(ctx: ContextoPartida)
 	ctx.inicioFase = ctx.reloj
 	ctx.tiempoFase = 0
 	ctx.acumulador = 0
+	ctx.acumuladorSnapshot = 0
 	ctx.sim = SimulacionPvP.crearEstado()
 	ctx.esParticipante = {}
 	ctx.ganador = nil
@@ -155,15 +170,20 @@ function PartidaPvP.crearControlador(
 		end
 	end
 
-	local function emitirSnapshot()
+	local function emitirSnapshot(timestampFn: (() -> number)?)
 		if not enviarSnapshotFn then
 			return
 		end
+		local tIni = os.clock()
 		local restante = if ctx.estado == Estados.Running
 			then math.max(0, PvPConfig.DuracionPartida - ctx.tiempoFase)
 			elseif ctx.estado == Estados.Countdown then PvPConfig.DuracionPartida
 			else 0
-		enviarSnapshotFn(SimulacionPvP.construirSnapshot(ctx.sim, ctx.reloj, restante))
+		local tsSrv = if timestampFn then timestampFn() else Workspace:GetServerTimeNow()
+		local snap = SimulacionPvP.construirSnapshot(ctx.sim, ctx.reloj, restante, tsSrv)
+		enviarSnapshotFn(snap)
+		ctx.snapshotsEnviados += 1
+		ctx.costoSnapMs = ctx.costoSnapMs * 0.8 + (os.clock() - tIni) * 1000 * 0.2
 	end
 
 	local function prepararPracticaSolitaria()
@@ -260,10 +280,34 @@ function PartidaPvP.crearControlador(
 		return SimulacionPvP.recibirEntrada(ctx.sim, userId, seq, dx, dz, ctx.reloj)
 	end
 
-	function api.avanzarTiempo(dt: number)
-		local dtSeguro = math.clamp(dt, 0, PvPConfig.PasoFijo * PvPConfig.MaxPasosPorFrame)
-		ctx.reloj += dtSeguro
-		ctx.tiempoFase += dtSeguro
+	function api.avanzarTiempo(dt: number, timestampFn: (() -> number)?)
+		local dtReal = math.max(0, dt)
+		local dtFase = math.min(dtReal, 0.5)
+		local maxAcum = PvPConfig.PasoFijo * PvPConfig.MaxPasosPorFrame
+		ctx.tiempoFase += dtFase
+
+		local function ejecutarPasosFijos()
+			local entradaDt =
+				math.min(dtReal, PvPConfig.PasoFijo * (PvPConfig.MaxPasosPorFrame + 1))
+			if dtReal > entradaDt then
+				ctx.tiempoRecortado += dtReal - entradaDt
+			end
+			ctx.acumulador += entradaDt
+			local pasos = 0
+			while ctx.acumulador >= PvPConfig.PasoFijo and pasos < PvPConfig.MaxPasosPorFrame do
+				ctx.acumulador -= PvPConfig.PasoFijo
+				ctx.reloj += PvPConfig.PasoFijo
+				pasos += 1
+				ctx.pasosTotales += 1
+				local tPaso = os.clock()
+				SimulacionPvP.pasoFijo(ctx.sim, PvPConfig.PasoFijo, ctx.reloj)
+				ctx.costoPasoMs = ctx.costoPasoMs * 0.8 + (os.clock() - tPaso) * 1000 * 0.2
+			end
+			if ctx.acumulador > maxAcum then
+				ctx.tiempoRecortado += ctx.acumulador - maxAcum
+				ctx.acumulador = maxAcum
+			end
+		end
 
 		if ctx.estado == Estados.Waiting then
 			if #ctx.conectados >= PvPConfig.MinJugadores then
@@ -276,15 +320,12 @@ function PartidaPvP.crearControlador(
 					estadoSucio = true
 					snapshotSucio = true
 				end
-				ctx.acumulador += dtSeguro
-				local pasos = 0
-				while ctx.acumulador >= PvPConfig.PasoFijo and pasos < PvPConfig.MaxPasosPorFrame do
-					SimulacionPvP.pasoFijo(ctx.sim, PvPConfig.PasoFijo, ctx.reloj)
-					ctx.acumulador -= PvPConfig.PasoFijo
-					pasos += 1
-				end
+				ejecutarPasosFijos()
+			else
+				ctx.reloj += dtFase
 			end
 		elseif ctx.estado == Estados.Countdown then
+			ctx.reloj += dtFase
 			if SimulacionPvP.contarParticipantes(ctx.sim) < PvPConfig.MinJugadores then
 				volverAEsperar(ctx)
 				if #ctx.conectados == 1 then
@@ -297,17 +338,12 @@ function PartidaPvP.crearControlador(
 				ctx.inicioFase = ctx.reloj
 				ctx.tiempoFase = 0
 				ctx.acumulador = 0
+				ctx.acumuladorSnapshot = 0
 				estadoSucio = true
 				snapshotSucio = true
 			end
 		elseif ctx.estado == Estados.Running then
-			ctx.acumulador += dtSeguro
-			local pasos = 0
-			while ctx.acumulador >= PvPConfig.PasoFijo and pasos < PvPConfig.MaxPasosPorFrame do
-				SimulacionPvP.pasoFijo(ctx.sim, PvPConfig.PasoFijo, ctx.reloj)
-				ctx.acumulador -= PvPConfig.PasoFijo
-				pasos += 1
-			end
+			ejecutarPasosFijos()
 
 			if ctx.tiempoFase >= PvPConfig.DuracionPartida then
 				finalizarRonda(ctx, "tiempo")
@@ -315,6 +351,7 @@ function PartidaPvP.crearControlador(
 				snapshotSucio = true
 			end
 		elseif ctx.estado == Estados.Finished then
+			ctx.reloj += dtFase
 			if ctx.tiempoFase >= PvPConfig.DuracionFin then
 				volverAEsperar(ctx)
 				if #ctx.conectados >= PvPConfig.MinJugadores then
@@ -333,16 +370,23 @@ function PartidaPvP.crearControlador(
 		end
 
 		local hayPractica = (ctx.estado == Estados.Waiting and #ctx.conectados == 1)
-		if
-			snapshotSucio
-			or (
-				(ctx.estado == Estados.Running or ctx.estado == Estados.Countdown or hayPractica)
-				and ctx.reloj - ctx.ultimoSnapshot >= PvPConfig.IntervaloSnapshot
-			)
-		then
+		local intervaloSnap = PvPConfig.IntervaloSnapshot
+		ctx.acumuladorSnapshot += dtFase
+		if snapshotSucio then
 			snapshotSucio = false
+			ctx.acumuladorSnapshot = 0
 			ctx.ultimoSnapshot = ctx.reloj
-			emitirSnapshot()
+			emitirSnapshot(timestampFn)
+		elseif
+			(ctx.estado == Estados.Running or ctx.estado == Estados.Countdown or hayPractica)
+			and ctx.acumuladorSnapshot >= intervaloSnap
+		then
+			ctx.acumuladorSnapshot -= intervaloSnap
+			if ctx.acumuladorSnapshot >= intervaloSnap then
+				ctx.acumuladorSnapshot %= intervaloSnap
+			end
+			ctx.ultimoSnapshot = ctx.reloj
+			emitirSnapshot(timestampFn)
 		end
 	end
 

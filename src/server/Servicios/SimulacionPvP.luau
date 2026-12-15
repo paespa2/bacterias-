@@ -5,6 +5,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
 local MovimientoPvP = require(script.Parent:WaitForChild("MovimientoPvP"))
@@ -38,6 +39,7 @@ export type SnapshotJugador = {
 	vx: number,
 	vz: number,
 	seq: number,
+	rg: number,
 	v: number,
 	vm: number,
 	k: number,
@@ -65,6 +67,7 @@ export type SnapshotProyectil = {
 export type Snapshot = {
 	t: number,
 	st: number,
+	ts: number,
 	j: { SnapshotJugador },
 	p: { SnapshotProyectil },
 	m: {
@@ -128,6 +131,7 @@ function SimulacionPvP.prepararParticipantes(
 			dirActualZ = if z ~= 0 then -z / math.abs(z) else 0,
 			ultimaSecuenciaRecibida = 0,
 			ultimaSecuenciaProcesada = 0,
+			generacionSpawn = 1,
 			vida = PvPConfig.VidaInicial,
 			vidaMax = PvPConfig.VidaInicial,
 			vivo = true,
@@ -190,7 +194,8 @@ end
 function SimulacionPvP.construirSnapshot(
 	estadoSim: EstadoSim,
 	ahora: number,
-	tiempoRestante: number
+	tiempoRestante: number,
+	timestampServidor: number?
 ): Snapshot
 	local listaJugadores: { SnapshotJugador } = {}
 	for _, p in pairs(estadoSim.participantes) do
@@ -208,6 +213,7 @@ function SimulacionPvP.construirSnapshot(
 			vx = redondear(p.vx),
 			vz = redondear(p.vz),
 			seq = p.ultimaSecuenciaProcesada,
+			rg = p.generacionSpawn or 1,
 			v = math.ceil(p.vida),
 			vm = p.vidaMax,
 			k = p.eliminaciones,
@@ -260,6 +266,7 @@ function SimulacionPvP.construirSnapshot(
 	return {
 		t = math.max(0, math.ceil(tiempoRestante)),
 		st = math.floor(ahora * 1000 + 0.5) / 1000,
+		ts = timestampServidor or Workspace:GetServerTimeNow(),
 		j = listaJugadores,
 		p = listaProyectiles,
 		m = {

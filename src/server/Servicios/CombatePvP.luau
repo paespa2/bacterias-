@@ -133,6 +133,7 @@ local function procesarReapariciones(
 			p.dirZ = 0
 			p.vida = p.vidaMax
 			p.vivo = true
+			p.generacionSpawn = (p.generacionSpawn or 1) + 1
 			p.reapareceEn = nil
 			p.protegidoHasta = ahora + PvPConfig.DuracionProteccion
 			p.ultimoDisparo = ahora

@@ -32,9 +32,12 @@ PvPConfig.Movimiento = {
 	Desaceleracion = 145,
 	AceleracionGiro = 195,
 	FriccionLateral = 12,
-	RetrasoInterpolacion = 0.11,
-	MaxExtrapolacion = 0.15,
-	UmbralSnapReconciliacion = 14,
+	RetrasoInterpolacionMin = 0.080,
+	RetrasoInterpolacionInicial = 0.120,
+	RetrasoInterpolacionMax = 0.250,
+	RetrasoInterpolacion = 0.120,
+	MaxExtrapolacion = 0.125,
+	UmbralSnapReconciliacion = 12,
 	SuavizadoErrorVisual = 18,
 }
 
