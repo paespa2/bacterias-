@@ -171,6 +171,28 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		Enum.Material.SmoothPlastic,
 		0.55
 	)
+
+	-- Transiciones regionales orgánicas sutiles bajo los 4 sectores del mapa
+	local gradientes = {
+		{ nombre = "GradJardin", x = 88, z = -88, d = 148, col = Color3.fromRGB(16, 62, 58) },
+		{ nombre = "GradBiofilm", x = -94, z = -76, d = 152, col = Color3.fromRGB(14, 58, 72) },
+		{ nombre = "GradToxico", x = 86, z = 86, d = 148, col = Color3.fromRGB(54, 18, 56) },
+		{ nombre = "GradColonia", x = -84, z = 88, d = 148, col = Color3.fromRGB(24, 42, 74) },
+	}
+	for _, g in ipairs(gradientes) do
+		crearDisco(
+			carpetas.Superficie,
+			g.nombre,
+			g.x,
+			0.008,
+			g.z,
+			g.d,
+			0.02,
+			g.col,
+			Enum.Material.SmoothPlastic,
+			0.82
+		)
+	end
 end
 
 local function construirBorde(carpetas: CarpetasArena)

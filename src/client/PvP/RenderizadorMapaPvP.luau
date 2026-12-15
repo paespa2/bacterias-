@@ -12,7 +12,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
+local Sonido = require(carpetaShared:WaitForChild("Sonido"))
 
 local RenderizadorMapaPvP = {}
 
@@ -72,7 +74,13 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 	local bordesToxicos: { Part } = {}
 	local burbujasToxicas: { InfoBurbuja } = {}
 	local emisoresToxicos: { ParticleEmitter } = {}
+	local gelesBio: { { parte: Part, baseDiam: number, fase: number } } = {}
+	local detallesSecundarios: { Part } = {}
+	local texturasRuidoAgar: { Texture } = {}
 	local flotantes: { InfoFlota } = {}
+	local posPorJugador: { [number]: { x: number, z: number } } = {}
+	local ultimoCapturadorId: number? = nil
+	local respawnsAnimados: { [number]: number } = {}
 	local enlazado = false
 	local danoToxicoGlobal = false
 	local jugadorLocalPosX, jugadorLocalPosZ = 0, 0
@@ -180,6 +188,41 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 			end
 		end
 
+		local bioGrupo = objetivos:FindFirstChild("Biopelicula")
+		if bioGrupo then
+			for _, zona in ipairs(bioGrupo:GetChildren()) do
+				for _, h in ipairs(zona:GetChildren()) do
+					if h:IsA("Part") and string.sub(h.Name, 1, 10) == "NucleoGel_" then
+						table.insert(gelesBio, {
+							parte = h,
+							baseDiam = h.Size.Y,
+							fase = #gelesBio * 1.1,
+						})
+					end
+				end
+			end
+		end
+
+		local sup = arena:FindFirstChild("Superficie")
+		local placa = if sup then sup:FindFirstChild("PlacaAgar") else nil
+		if placa then
+			local ruido = placa:FindFirstChild("AgarRuidoCelular")
+			if ruido and ruido:IsA("Texture") then
+				table.insert(texturasRuidoAgar, ruido)
+			end
+		end
+
+		for _, carpetaSecNombre in ipairs({ "Microburbujas", "Ambientacion" }) do
+			local cSec = arena:FindFirstChild(carpetaSecNombre)
+			if cSec then
+				for _, h in ipairs(cSec:GetChildren()) do
+					if h:IsA("Part") then
+						table.insert(detallesSecundarios, h)
+					end
+				end
+			end
+		end
+
 		local nutGrupo = arena:FindFirstChild("Nutrientes")
 		if nutGrupo then
 			for _, h in ipairs(nutGrupo:GetChildren()) do
@@ -226,6 +269,21 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 		local bloom = Lighting:FindFirstChild("ColoniaBloom") :: BloomEffect?
 		if bloom and bloom:IsA("BloomEffect") then
 			bloom.Enabled = perfil.bloom
+			bloom.Intensity = if nombre == "Alto" then 0.25 else 0.14
+		end
+		for _, texR in ipairs(texturasRuidoAgar) do
+			texR.Transparency = if nombre == "Bajo"
+				then 0.85
+				elseif nombre == "Medio" then 0.65
+				else 0.52
+		end
+		for _, pSec in ipairs(detallesSecundarios) do
+			if
+				string.sub(pSec.Name, 1, 14) == "FondoParticula"
+				or pSec.Name == "Microburbuja_1"
+			then
+				pSec.Transparency = if nombre == "Bajo" then 0.88 else 0.45
+			end
 		end
 		if nucleoRefs and nucleoRefs.emisor then
 			nucleoRefs.emisor.Enabled = perfil.multParticulas > 0.3
@@ -248,6 +306,7 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 		danoToxicoGlobal = false
 		tienePosLocal = false
 		for _, j in ipairs(snapshot.j or {}) do
+			posPorJugador[j.id] = { x = j.x, z = j.z }
 			if j.ta then
 				danoToxicoGlobal = true
 			end
@@ -262,9 +321,19 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 			return
 		end
 
+		if mapaEstado.n and mapaEstado.n.c then
+			ultimoCapturadorId = mapaEstado.n.c
+		end
 		if vfxCompartido and mapaEstado.n then
 			if mapaEstado.n.e == "Enfriamiento" and estadoNucleoAnterior ~= "Enfriamiento" then
-				vfxCompartido.emitirCapturaNucleo(0, 0)
+				local dest = if ultimoCapturadorId then posPorJugador[ultimoCapturadorId] else nil
+				vfxCompartido.emitirCapturaNucleo(
+					0,
+					0,
+					if dest then dest.x else nil,
+					if dest then dest.z else nil
+				)
+				Sonido.reproducir("CapturaATP")
 			end
 			estadoNucleoAnterior = mapaEstado.n.e
 		end
@@ -276,6 +345,8 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 				if refs then
 					vfxCompartido.emitirCuracion(refs.x, refs.z)
 				end
+			elseif antes == false and rState.d == true then
+				respawnsAnimados[rState.id] = os.clock() + 0.45
 			end
 			estadoReservorioAnterior[rState.id] = rState.d
 		end
@@ -382,7 +453,13 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 			local refs = reservorioRefs[rState.id]
 			if refs then
 				if rState.d then
-					local p = 1 + 0.1 * math.sin(ahora * 5 + rState.id * 1.4)
+					local animSpawn = 1
+					local finResp = respawnsAnimados[rState.id]
+					if finResp and ahora < finResp then
+						local tR = 1 - (finResp - ahora) / 0.45
+						animSpawn = 0.25 + 0.75 * (1 - (1 - tR) * (1 - tR))
+					end
+					local p = (1 + 0.1 * math.sin(ahora * 5 + rState.id * 1.4)) * animSpawn
 					if refs.centro then
 						refs.centro.Size = Vector3.new(0.32, 4.6 * p, 4.6 * p)
 						refs.centro.Transparency = 0.05
@@ -439,6 +516,11 @@ function RenderizadorMapaPvP.crear(vfxCompartido: any?)
 		end
 
 		if perfil.animMapaCompleta then
+			for _, g in ipairs(gelesBio) do
+				local esc = 1 + 0.06 * math.sin(ahora * 2.1 + g.fase)
+				g.parte.Size = Vector3.new(0.14, g.baseDiam * esc, g.baseDiam * esc)
+			end
+
 			for _, burb in ipairs(burbujasToxicas) do
 				local ciclo = (ahora * 0.75 + burb.fase) % 1
 				local esc = 0.65 + ciclo * 0.65
