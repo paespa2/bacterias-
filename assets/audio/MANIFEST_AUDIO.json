@@ -1,0 +1,18 @@
+{
+  "project": "Colonia: Mutacion",
+  "note": "Los archivos WAV originales están en assets/audio/. En Roblox Studio están enlazados y precargados efectos oficiales gratuitos de ProSoundEffects en Assets.Sonidos; si deseas usar exactamente los WAV propios, súbelos en Creator Hub -> Audio y reemplaza los rbxassetid:// en src/shared/Assets.luau.",
+  "sounds": [
+    { "key": "Propulsion", "wav": "assets/audio/sfx_propulsion.wav", "activeAssetId": "rbxassetid://9112872235", "durationSec": 0.73 },
+    { "key": "Disparo", "wav": "assets/audio/sfx_disparo.wav", "activeAssetId": "rbxassetid://9113263454", "durationSec": 0.45 },
+    { "key": "Impacto", "wav": "assets/audio/sfx_impacto.wav", "activeAssetId": "rbxassetid://9125607211", "durationSec": 0.58 },
+    { "key": "DanoJugador", "wav": "assets/audio/sfx_dano.wav", "activeAssetId": "rbxassetid://9117360029", "durationSec": 0.64 },
+    { "key": "Gema", "wav": "assets/audio/sfx_recoleccion.wav", "activeAssetId": "rbxassetid://9126075967", "durationSec": 0.88 },
+    { "key": "Curacion", "wav": "assets/audio/sfx_curacion.wav", "activeAssetId": "rbxassetid://9126076030", "durationSec": 0.88 },
+    { "key": "CapturaATP", "wav": "assets/audio/sfx_captura_atp.wav", "activeAssetId": "rbxassetid://9125786547", "durationSec": 1.50 },
+    { "key": "ActivacionBuff", "wav": "assets/audio/sfx_activacion_buff.wav", "activeAssetId": "rbxassetid://9126076151", "durationSec": 0.88 },
+    { "key": "EntradaToxica", "wav": "assets/audio/sfx_entrada_toxica.wav", "activeAssetId": "rbxassetid://9112872239", "durationSec": 0.76 },
+    { "key": "Muerte", "wav": "assets/audio/sfx_muerte.wav", "activeAssetId": "rbxassetid://9113263647", "durationSec": 0.50 },
+    { "key": "Reaparicion", "wav": "assets/audio/sfx_reaparicion.wav", "activeAssetId": "rbxassetid://9112872058", "durationSec": 0.78 },
+    { "key": "Victoria", "wav": null, "activeAssetId": "rbxassetid://9117320784", "durationSec": 2.18 }
+  ]
+}

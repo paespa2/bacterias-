@@ -11,8 +11,8 @@ local Assets = {}
 -- Paquete moderno PvP (generado desde tools/generate_assets.ps1)
 Assets.PvP = {
 	Bacteria = {
-		PlayerIdle = "rbxassetid://94391393569855", -- 2048x512 (4 cuadros 512x512)
-		PlayerMove = "rbxassetid://111082296843272", -- 2048x512 (4 cuadros 512x512)
+		PlayerIdle = "rbxassetid://129136547590782", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
+		PlayerMove = "rbxassetid://107239859150090", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
 		Membrane = "rbxassetid://94743532135825",
 		Nucleoid = "rbxassetid://107467151709204",
 		Flagella = "rbxassetid://77411612382095",
@@ -40,7 +40,7 @@ Assets.PvP = {
 	},
 	Animacion = {
 		Cuadros = 4,
-		TamanoCuadro = 512,
+		TamanoCuadro = 256, -- Roblox CDN reescala hojas de 2048x512 a 1024x256 -> 256x256 por cuadro
 		FPSIdle = 6,
 		FPSMove = 12,
 	},
@@ -89,18 +89,88 @@ Assets.SpritesBajaPrioridad = { "Fago", "Gema", "GemaVida", "Espora", "Cilio" }
 Assets.RotacionSprite = 0
 
 Assets.Sonidos = {
-	Disparo = { Id = "", Volumen = 0.22, Variacion = 0.12, Intervalo = 0.12 },
-	Impacto = { Id = "", Volumen = 0.15, Variacion = 0.15, Intervalo = 0.16 },
-	Muerte = { Id = "", Volumen = 0.25, Variacion = 0.15, Intervalo = 0.12 },
-	Gema = { Id = "", Volumen = 0.2, Variacion = 0.2, Intervalo = 0.12 },
-	SubirNivel = { Id = "", Volumen = 0.6, Variacion = 0, Intervalo = 0.3, BajaMusica = true },
-	DanoJugador = { Id = "", Volumen = 0.5, Variacion = 0.08, Intervalo = 0.1 },
-	Jefe = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
-	Evolucion = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 0.5, BajaMusica = true },
-	Reaparicion = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 0.5 },
-	Victoria = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
-	Derrota = { Id = "", Volumen = 0.7, Variacion = 0, Intervalo = 1, BajaMusica = true },
-	Clic = { Id = "", Volumen = 0.4, Variacion = 0.05, Intervalo = 0.05 },
+	Propulsion = {
+		Id = "rbxassetid://9112872235",
+		Volumen = 0.14,
+		Variacion = 0.14,
+		Intervalo = 0.58,
+	},
+	Disparo = { Id = "rbxassetid://9113263454", Volumen = 0.20, Variacion = 0.12, Intervalo = 0.12 },
+	Impacto = { Id = "rbxassetid://9125607211", Volumen = 0.16, Variacion = 0.14, Intervalo = 0.14 },
+	Muerte = { Id = "rbxassetid://9113263647", Volumen = 0.26, Variacion = 0.12, Intervalo = 0.12 },
+	Gema = { Id = "rbxassetid://9126075967", Volumen = 0.22, Variacion = 0.16, Intervalo = 0.12 },
+	Curacion = {
+		Id = "rbxassetid://9126076030",
+		Volumen = 0.28,
+		Variacion = 0.10,
+		Intervalo = 0.15,
+	},
+	CapturaATP = {
+		Id = "rbxassetid://9125786547",
+		Volumen = 0.34,
+		Variacion = 0.05,
+		Intervalo = 0.5,
+	},
+	ActivacionBuff = {
+		Id = "rbxassetid://9126076151",
+		Volumen = 0.32,
+		Variacion = 0.06,
+		Intervalo = 0.4,
+	},
+	EntradaToxica = {
+		Id = "rbxassetid://9112872239",
+		Volumen = 0.20,
+		Variacion = 0.10,
+		Intervalo = 0.45,
+	},
+	SubirNivel = {
+		Id = "rbxassetid://9126076151",
+		Volumen = 0.35,
+		Variacion = 0,
+		Intervalo = 0.3,
+		BajaMusica = true,
+	},
+	DanoJugador = {
+		Id = "rbxassetid://9117360029",
+		Volumen = 0.28,
+		Variacion = 0.08,
+		Intervalo = 0.12,
+	},
+	Jefe = {
+		Id = "rbxassetid://9125786547",
+		Volumen = 0.40,
+		Variacion = 0,
+		Intervalo = 1,
+		BajaMusica = true,
+	},
+	Evolucion = {
+		Id = "rbxassetid://9126076151",
+		Volumen = 0.40,
+		Variacion = 0,
+		Intervalo = 0.5,
+		BajaMusica = true,
+	},
+	Reaparicion = {
+		Id = "rbxassetid://9112872058",
+		Volumen = 0.30,
+		Variacion = 0.08,
+		Intervalo = 0.4,
+	},
+	Victoria = {
+		Id = "rbxassetid://9117320784",
+		Volumen = 0.38,
+		Variacion = 0,
+		Intervalo = 1,
+		BajaMusica = true,
+	},
+	Derrota = {
+		Id = "rbxassetid://9113263647",
+		Volumen = 0.32,
+		Variacion = 0,
+		Intervalo = 1,
+		BajaMusica = true,
+	},
+	Clic = { Id = "rbxassetid://9126075967", Volumen = 0.22, Variacion = 0.05, Intervalo = 0.05 },
 }
 
 Assets.Musica = { Id = "", Volumen = 0.25, VolumenBajado = 0.08, Recupera = 1.5 }
