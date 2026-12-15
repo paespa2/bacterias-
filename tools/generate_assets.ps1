@@ -1,5 +1,6 @@
 param(
-    [string]$OutRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) "assets")
+    [string]$OutRoot = (Join-Path (Split-Path -Parent $PSScriptRoot) "assets"),
+    [switch]$OnlyBacteriaSheets
 )
 
 $ErrorActionPreference = "Stop"
@@ -138,39 +139,42 @@ public static class ColoniaAssetGen
 
     private static void DrawBacteriaFrame(Graphics g, float ox, float oy, int s, double phase, bool moving, bool withNucleoid, bool withFlagella, bool tintNeutral)
     {
-        float cx = ox + s * (moving ? 0.56f : 0.50f);
+        g.SetClip(new Rectangle((int)ox, (int)oy, s, s));
+        float cx = ox + s * (moving ? 0.60f : 0.55f);
         float cy = oy + s * 0.50f;
-        float rx = s * (moving ? 0.30f : 0.27f);
-        float ry = s * (moving ? 0.22f : 0.27f);
+        float rx = s * (moving ? 0.25f : 0.23f);
+        float ry = s * (moving ? 0.19f : 0.23f);
 
         if (withFlagella)
         {
-            float baseTailX = cx - rx * 0.92f;
+            float baseTailX = cx - rx * 0.90f;
             float baseTailY = cy;
-            float tailLen = s * (moving ? 0.42f : 0.31f);
-            double ampScale = moving ? 1.0 : 0.52;
+            float tailLen = s * (moving ? 0.32f : 0.24f);
+            double ampScale = moving ? 0.95 : 0.45;
 
             for (int fIdx = -1; fIdx <= 1; fIdx++)
             {
-                float offY = fIdx * ry * 0.26f;
+                float offY = fIdx * ry * 0.25f;
                 float lenMul = fIdx == 0 ? 1.0f : 0.72f;
                 PointF[] pts = new PointF[18];
                 for (int i = 0; i < pts.Length; i++)
                 {
                     double t = i / (double)(pts.Length - 1);
                     float px = baseTailX - (float)(t * tailLen * lenMul);
-                    double wave = Math.Sin(t * 7.2 - phase + fIdx * 1.1) * (8.0 + 18.0 * t) * ampScale;
-                    float py = baseTailY + offY + (float)(wave + fIdx * t * 14.0);
+                    double wave = Math.Sin(t * 7.2 - phase + fIdx * 1.1) * (6.5 + 14.0 * t) * ampScale;
+                    float py = baseTailY + offY + (float)(wave + fIdx * t * 11.0);
                     pts[i] = new PointF(px, py);
                 }
-                int alphaMain = fIdx == 0 ? 225 : 155;
-                using (Pen glowPen = new Pen(Color.FromArgb(alphaMain / 3, 120, 245, 225), fIdx == 0 ? 9f : 5.5f))
+                int alphaMain = fIdx == 0 ? 235 : 170;
+                Color glowCol = tintNeutral ? Color.FromArgb(alphaMain / 3, 215, 215, 215) : Color.FromArgb(alphaMain / 3, 120, 245, 225);
+                Color coreCol = tintNeutral ? Color.FromArgb(alphaMain, 252, 252, 252) : Color.FromArgb(alphaMain, 210, 255, 245);
+                using (Pen glowPen = new Pen(glowCol, fIdx == 0 ? 9f : 5.5f))
                 {
                     glowPen.StartCap = LineCap.Round;
                     glowPen.EndCap = LineCap.Round;
                     g.DrawCurve(glowPen, pts, 0.5f);
                 }
-                using (Pen corePen = new Pen(Color.FromArgb(alphaMain, 210, 255, 245), fIdx == 0 ? 3.5f : 2.1f))
+                using (Pen corePen = new Pen(coreCol, fIdx == 0 ? 3.5f : 2.1f))
                 {
                     corePen.StartCap = LineCap.Round;
                     corePen.EndCap = LineCap.Round;
@@ -188,13 +192,13 @@ public static class ColoniaAssetGen
             double sinA = Math.Sin(ang);
             float sx = cx + (float)(cosA * (rx * 0.96));
             float sy = cy + (float)(sinA * (ry * 0.96));
-            float len = s * (0.045f + 0.015f * (float)Math.Sin(i * 1.9 + phase));
+            float len = s * (0.045f + 0.014f * (float)Math.Sin(i * 1.9 + phase));
             double bend = 0.14 * Math.Sin(phase * 1.3 + i * 1.4);
             float mx = sx + (float)(Math.Cos(ang + bend) * (len * 0.55));
             float my = sy + (float)(Math.Sin(ang + bend) * (len * 0.55));
             float ex = sx + (float)(Math.Cos(ang - bend) * len);
             float ey = sy + (float)(Math.Sin(ang - bend) * len);
-            Color pilusCol = tintNeutral ? Color.FromArgb(185, 240, 250, 255) : Color.FromArgb(195, 165, 250, 225);
+            Color pilusCol = tintNeutral ? Color.FromArgb(205, 246, 246, 246) : Color.FromArgb(195, 165, 250, 225);
             using (Pen p = new Pen(pilusCol, 2.2f))
             {
                 p.EndCap = LineCap.Round;
@@ -208,23 +212,23 @@ public static class ColoniaAssetGen
             auraPath.AddEllipse(cx - rx * 1.12f, cy - ry * 1.12f, rx * 2.24f, ry * 2.24f);
             using (PathGradientBrush pgb = new PathGradientBrush(auraPath))
             {
-                pgb.CenterColor = tintNeutral ? Color.FromArgb(120, 225, 245, 255) : Color.FromArgb(125, 95, 240, 210);
+                pgb.CenterColor = tintNeutral ? Color.FromArgb(115, 242, 242, 242) : Color.FromArgb(125, 95, 240, 210);
                 pgb.SurroundColors = new Color[] { Color.FromArgb(0, 0, 0, 0) };
                 g.FillPath(pgb, auraPath);
             }
         }
 
-        // Cytoplasm body
+        // Cytoplasm body (achromatic radial contrast when tintNeutral = true so all 4 colors stay vivid)
         using (GraphicsPath bodyPath = new GraphicsPath())
         {
             bodyPath.AddEllipse(cx - rx, cy - ry, rx * 2f, ry * 2f);
             using (PathGradientBrush pgb = new PathGradientBrush(bodyPath))
             {
-                pgb.CenterPoint = new PointF(cx - rx * 0.14f, cy - ry * 0.14f);
+                pgb.CenterPoint = new PointF(cx - rx * 0.10f, cy - ry * 0.10f);
                 if (tintNeutral)
                 {
-                    pgb.CenterColor = Color.FromArgb(225, 235, 248, 255);
-                    pgb.SurroundColors = new Color[] { Color.FromArgb(245, 160, 205, 220) };
+                    pgb.CenterColor = Color.FromArgb(240, 175, 175, 175);
+                    pgb.SurroundColors = new Color[] { Color.FromArgb(248, 88, 88, 88) };
                 }
                 else
                 {
@@ -235,7 +239,7 @@ public static class ColoniaAssetGen
             }
 
             // Double cell wall membrane
-            using (Pen outerMem = new Pen(tintNeutral ? Color.FromArgb(245, 255, 255, 255) : Color.FromArgb(245, 195, 255, 240), 7.0f))
+            using (Pen outerMem = new Pen(tintNeutral ? Color.FromArgb(250, 255, 255, 255) : Color.FromArgb(245, 195, 255, 240), 7.0f))
             {
                 g.DrawPath(outerMem, bodyPath);
             }
@@ -246,13 +250,28 @@ public static class ColoniaAssetGen
         using (GraphicsPath innerWall = new GraphicsPath())
         {
             innerWall.AddEllipse(cx - irx, cy - iry, irx * 2f, iry * 2f);
-            using (Pen periGap = new Pen(Color.FromArgb(135, 14, 48, 56), 4.0f))
+            using (Pen periGap = new Pen(Color.FromArgb(175, 28, 32, 38), 4.2f))
             {
                 g.DrawPath(periGap, innerWall);
             }
-            using (Pen innerLine = new Pen(tintNeutral ? Color.FromArgb(200, 245, 255, 255) : Color.FromArgb(210, 140, 250, 230), 2.5f))
+            using (Pen innerLine = new Pen(tintNeutral ? Color.FromArgb(230, 248, 248, 248) : Color.FromArgb(210, 140, 250, 230), 2.6f))
             {
                 g.DrawPath(innerLine, innerWall);
+            }
+        }
+
+        // Endoplasm dark core cavity to preserve internal contrast regardless of player tint
+        if (tintNeutral)
+        {
+            using (GraphicsPath endo = new GraphicsPath())
+            {
+                endo.AddEllipse(cx - rx * 0.56f, cy - ry * 0.56f, rx * 1.12f, ry * 1.12f);
+                using (PathGradientBrush egb = new PathGradientBrush(endo))
+                {
+                    egb.CenterColor = Color.FromArgb(195, 36, 40, 48);
+                    egb.SurroundColors = new Color[] { Color.FromArgb(0, 36, 40, 48) };
+                    g.FillPath(egb, endo);
+                }
             }
         }
 
@@ -264,8 +283,10 @@ public static class ColoniaAssetGen
             double rad = 0.25 + rng.NextDouble() * 0.48;
             float gx = cx + (float)(Math.Cos(ang) * rx * rad);
             float gy = cy + (float)(Math.Sin(ang) * ry * rad);
-            float gs = 4f + (float)(rng.NextDouble() * 5.5);
-            Color gc = gIdx % 3 == 0 ? Color.FromArgb(175, 245, 255, 250) : Color.FromArgb(135, 90, 220, 200);
+            float gs = 4f + (float)(rng.NextDouble() * 5.0);
+            Color gc = tintNeutral
+                ? (gIdx % 3 == 0 ? Color.FromArgb(215, 252, 252, 252) : Color.FromArgb(165, 212, 212, 212))
+                : (gIdx % 3 == 0 ? Color.FromArgb(175, 245, 255, 250) : Color.FromArgb(135, 90, 220, 200));
             using (SolidBrush br = new SolidBrush(gc))
             {
                 g.FillEllipse(br, gx - gs * 0.5f, gy - gs * 0.5f, gs, gs);
@@ -277,20 +298,21 @@ public static class ColoniaAssetGen
         {
             float shiftX = (float)(Math.Cos(phase) * s * 0.012);
             float shiftY = (float)(Math.Sin(phase) * s * 0.012);
-            DrawNucleoidAt(g, cx + shiftX, cy + shiftY, rx * 0.45f, ry * 0.45f, phase, !tintNeutral);
+            DrawNucleoidAt(g, cx + shiftX, cy + shiftY, rx * 0.46f, ry * 0.46f, phase, !tintNeutral);
         }
 
         // Specular glassy highlight top-left
         using (GraphicsPath specPath = new GraphicsPath())
         {
-            specPath.AddEllipse(cx - rx * 0.55f, cy - ry * 0.62f, rx * 0.85f, ry * 0.48f);
+            specPath.AddEllipse(cx - rx * 0.52f, cy - ry * 0.60f, rx * 0.80f, ry * 0.45f);
             using (PathGradientBrush sgb = new PathGradientBrush(specPath))
             {
-                sgb.CenterColor = Color.FromArgb(95, 255, 255, 255);
+                sgb.CenterColor = Color.FromArgb(105, 255, 255, 255);
                 sgb.SurroundColors = new Color[] { Color.FromArgb(0, 255, 255, 255) };
                 g.FillPath(sgb, specPath);
             }
         }
+        g.ResetClip();
     }
 
     private static void DrawNucleoidAt(Graphics g, float cx, float cy, float rx, float ry, double phase, bool colored)
@@ -327,7 +349,7 @@ public static class ColoniaAssetGen
         }
     }
 
-    public static void GenerateAll(string root)
+    public static void GenerateAll(string root, bool onlyBacteriaSheets)
     {
         // 1 & 2. Player idle and move 4-frame spritesheets (2048x512)
         for (int mode = 0; mode < 2; mode++)
@@ -345,6 +367,10 @@ public static class ColoniaAssetGen
                 }
                 bmp.Save(file, ImageFormat.Png);
             }
+        }
+        if (onlyBacteriaSheets)
+        {
+            return;
         }
 
         // 3. bacteria_membrane.png (512x512 tintable neutral double-wall + pili)
@@ -650,5 +676,5 @@ public static class ColoniaAssetGen
 "@
 
 Add-Type -TypeDefinition $csharp -ReferencedAssemblies System.Drawing
-[ColoniaAssetGen]::GenerateAll($OutRoot)
-Write-Output "GENERATED_ASSETS_OK: $OutRoot"
+[ColoniaAssetGen]::GenerateAll($OutRoot, [bool]$OnlyBacteriaSheets)
+Write-Output "GENERATED_ASSETS_OK: $OutRoot (OnlyBacteriaSheets=$OnlyBacteriaSheets)"

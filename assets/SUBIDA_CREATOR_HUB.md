@@ -6,8 +6,8 @@ Todos los 20 recursos PNG RGBA bajo `assets/` fueron generados de forma determin
 
 | Categoría | Archivo fuente | Resolución | Clave en `Assets.PvP` | Asset ID verificado |
 |---|---|---|---|---|
-| Bacteria | `assets/bacteria/bacteria_player_idle.png` | `2048×512` (4 cuadros `512×512`) | `Bacteria.PlayerIdle` | `rbxassetid://94391393569855` |
-| Bacteria | `assets/bacteria/bacteria_player_move.png` | `2048×512` (4 cuadros `512×512`) | `Bacteria.PlayerMove` | `rbxassetid://111082296843272` |
+| Bacteria | `assets/bacteria/bacteria_player_idle.png` | `2048×512` (4 cuadros `512×512`) | `Bacteria.PlayerIdle` | `rbxassetid://129136547590782` |
+| Bacteria | `assets/bacteria/bacteria_player_move.png` | `2048×512` (4 cuadros `512×512`) | `Bacteria.PlayerMove` | `rbxassetid://107239859150090` |
 | Bacteria | `assets/bacteria/bacteria_membrane.png` | `512×512` | `Bacteria.Membrane` | `rbxassetid://94743532135825` |
 | Bacteria | `assets/bacteria/bacteria_nucleoid.png` | `512×512` | `Bacteria.Nucleoid` | `rbxassetid://107467151709204` |
 | Bacteria | `assets/bacteria/bacteria_flagella.png` | `512×512` | `Bacteria.Flagella` | `rbxassetid://77411612382095` |
