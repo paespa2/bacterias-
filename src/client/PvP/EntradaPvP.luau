@@ -108,14 +108,20 @@ function EntradaPvP.crear(remotoEntrada: RemoteEvent)
 
 	--[[
 		Invocado en cada paso fijo (20 Hz). Si existe intención de movimiento o frenado,
-		incrementa la secuencia, transmite al servidor y devuelve `seq` para el buffer local.
+		incrementa la secuencia, transmite al servidor y devuelve `(seq, dirUsadaX, dirUsadaZ)`.
+		Si el límite de ráfaga impide transmitir, no inventa secuencia y devuelve la última
+		dirección realmente confirmada hacia el servidor.
 	]]
-	function api.emitirPaso(dx: number, dz: number, enMovimiento: boolean): number?
+	function api.emitirPaso(
+		dx: number,
+		dz: number,
+		enMovimiento: boolean
+	): (number?, number, number)
 		local estaQuieto = (dx == 0 and dz == 0)
 		local estabaQuieto = (ultimoDx == 0 and ultimoDz == 0)
 		if estaQuieto and estabaQuieto and not enMovimiento then
 			if silencioPendiente <= 0 then
-				return nil
+				return nil, 0, 0
 			end
 			silencioPendiente -= 1
 		else
@@ -128,7 +134,7 @@ function EntradaPvP.crear(remotoEntrada: RemoteEvent)
 			enviadosEnVentana = 0
 		end
 		if enviadosEnVentana >= PvPConfig.MaxEntradasPorSegundo - 2 then
-			return nil
+			return nil, ultimoDx, ultimoDz
 		end
 
 		secuencia += 1
@@ -136,7 +142,7 @@ function EntradaPvP.crear(remotoEntrada: RemoteEvent)
 		ultimoDx = dx
 		ultimoDz = dz
 		remotoEntrada:FireServer(secuencia, dx, dz)
-		return secuencia
+		return secuencia, dx, dz
 	end
 
 	function api.obtenerDireccionLocal(): (number, number)

@@ -178,7 +178,7 @@ function ControladorPvP.iniciar()
 				dz,
 				puedeMoverse,
 				estadoActual,
-				function(sx: number, sz: number, enMov: boolean): number?
+				function(sx: number, sz: number, enMov: boolean): (number?, number?, number?)
 					return entrada.emitirPaso(sx, sz, enMov)
 				end
 			)
