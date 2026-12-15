@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## 2026-12-15 — Pulido de sincronización temporal, spritesheets animados, cámara, audio y telemetría (`polish/pvp-motion-visual-quality`)
+
+- **Sincronización temporal y cadencia real a 20.00 Hz (`PvPConfig.luau`, `SimulacionPvP.luau`, `PartidaPvP.luau`, `MovimientoPvP.luau`, `CombatePvP.luau`, `InterpoladorRemoto.luau`):**
+  - Añadido `ts = Workspace:GetServerTimeNow()` e índice de generación de respawn `rg` en cada `SnapshotPvP`; acumulador de snapshots con resto en `PartidaPvP.avanzarTiempo` que corrige la deriva de `16.4–17.8 Hz` a **`20.00 Hz` reales** (con registro de `pasosTotales`, `snapshotsEnviados` y `tiempoRecortado`).
+  - `InterpoladorRemoto.luau` sincronizado con `Workspace:GetServerTimeNow()`, retraso adaptativo suavizado de **`80–250 ms`** (inicial `120 ms`) con `edadLlegadaMedia`, inserción cronológica con rechazo de duplicados/antiguos, **Hermite con respaldo Lineal automático**, extrapolación acotada a **`125 ms` → `Hold`** y reinicio de buffer en `rg`.
+- **Predicción local y reconciliación (`EntradaPvP.luau`, `PrediccionLocal.luau`, `ControladorPvP.luau`):**
+  - `EntradaPvP.emitirPaso` devuelve `(seq, dirUsadaX, dirUsadaZ)` para acoplar el límite de frecuencia sin desincronizar `PrediccionLocal`. Añadido manejo controlado de *stalls* (`dt > 0.20 s` / `> 0.50 s`), cálculo de `errorP95` sobre 120 muestras y separación del offset visual acotado.
+- **Spritesheets animados sin sangrado y 10 estados visuales (`tools/generate_assets.ps1`, `Assets.luau`, `RenderizadorPvP.luau`, `EfectosVisualesPvP.luau`, `CamaraPvP.luau`):**
+  - Regenerados `bacteria_player_idle.png` (`129136547590782`) y `bacteria_player_move.png` (`107239859150090`) con `SetClip` por celda (`SeamAlphaSum = 0`) y sombreado acromático neutro para tinte cromático; ajustado `TamanoCuadro = 256` por reescalado CDN (`2048×512 → 1024×256`), `ROTACION_BASE_SPRITE = 0`, reproductor `Idle (6 FPS)` / `Move (12 FPS)` y máquina visual de 10 estados.
+  - `CamaraPvP.luau` incorpora desplazamiento `camZ + 0.02` para eliminar la singularidad cenital de `BillboardGui` y transición anticipada amortiguada; `GeneradorSuperficie.luau` y `RenderizadorMapaPvP.luau` añaden gradientes regionales, pulso de proximidad tóxica, animación de gel y escalado por calidad.
+- **Telemetría `[F3]` ampliada y audio completo (`PanelDiagnosticoPvP.luau`, `Assets.luau`, `tools/generate_audio.ps1`, `assets/audio/`):**
+  - Nuevo panel `[F3]` en 4 bloques (Rendimiento + `Assets 20/20 OK`, Red + `Snap Hz`/`Bytes`, Predicción + `errP95`/`stalls`, Interpolador remoto + `%Hermite/%Lineal/%Extrap/%Hold`). Verificados **12/12 SFX únicos** por `PreloadAsync` y añadidos 11 `.wav` originales en `assets/audio/`.
+- **Validación real en Roblox Studio (`Edit` y Playtest enfocado):** `20/20 PNG` y `12/12 SFX` OK, `20.00 Hz` estables, `Prom 56–60 FPS` en `Bajo/Medio/Alto` y pruebas LAN / `180 ms` + jitter + pérdida + corte `350 ms`.
+
 ## 2026-12-14 — Modernización visual, paquete de arte publicado, cinemática 20 Hz, predicción/reconciliación e interpolación Hermite (`feature/pvp-authoritative-core`)
 
 - **Cinemática 20 Hz, protocolo secuenciado, predicción local e interpolación Hermite:**

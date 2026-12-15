@@ -1,6 +1,6 @@
 # Pruebas, Validación Técnica y Checklist Multijugador — Colonia: Mutación
 
-> **Alcance:** Registro transparente de todas las validaciones estáticas, pruebas automatizadas en Roblox Studio, Playtest en vivo e inspecciones visuales ejecutadas en la rama `feature/pvp-authoritative-core`, junto con el checklist manual de pruebas multijugador con 2 a 5 clientes.
+> **Alcance:** Registro transparente de todas las validaciones estáticas, pruebas automatizadas en Roblox Studio, Playtest en vivo e inspecciones visuales ejecutadas en las ramas `feature/pvp-authoritative-core` y `polish/pvp-motion-visual-quality`, junto con el checklist manual de pruebas multijugador en `Local Server` con 2 a 5 clientes.
 
 ---
 
@@ -48,21 +48,29 @@ Resultado: **`ALL_MAP_MECHANICS_PASSED | TOTAL_PARTS=280`**
 ## 3. Playtest en Vivo, Simulación de Red, Rendimiento y Capturas en Studio (Ejecutada)
 
 - **Prueba A — Movimiento local, aceleración/desaceleración y biopelícula (`start_stop_play` + `user_keyboard_input`):**
-  - Verificados >`2.021` comandos secuenciados (`Seq local: 2021 | Conf: 2021 (0 pend)`) recorriendo toda la arena de borde a borde (`R = 188.4`), pasando por el `NucleoATP` y entrando en `Biopelicula`:
-    - Velocidad crucero normal: **`18.0 st/s`**; transición exacta al entrar en biopelícula: **`14.4 st/s`** (`-20%`, etiqueta HUD `🌀 LENTO -20%`).
-    - Error de predicción en reposo y crucero: **`0.000 st`** (delta sub-tick transitorio máximo `0.900 st = 1 tick` a `18 st/s` y `0.720 st = 1 tick` en biopelícula, amortiguado suavemente sin tirones).
-- **Prueba C — Simulador de red de Roblox Studio (`settings().Network` restablecido a `0` al finalizar):**
-  - **LAN base:** `Ping: 1–13 ms | Snapshots: 16.4–17.8 Hz | Error pred: 0.000 st`.
-  - **Home Wi-Fi (`30/30 ms` latencia, `12/15 ms` jitter, `0.2%/0.3%` pérdida):** `Ping: 73 ms | Snapshots: 16.9 Hz | Error pred: 0.000 (pico 0.000) st | Vis == Auth`.
-  - **Bad Connection 3G (`150/180 ms` latencia, `70/90 ms` jitter, `0.5%/0.5%` pérdida):** `Ping: 390 ms | Snapshots: 16.0 Hz | Error pred: 0.000 (pico 0.000) st | Vis == Auth`.
-  - **Interpolador Hermite (`InterpoladorRemoto.luau`):** verificado en pruebas unitarias de Studio (`RetrasoInterpolacion = 110 ms`, extrapolación acotada a `150 ms` con paso a `Hold` y reinicio limpio del buffer al reaparecer).
-- **Prueba E — Calidad visual (`screen_capture` reales en Playtest con los 20 PNG publicados en Roblox):**
-  - Capturadas y verificadas 8 imágenes reales en Studio: vista general de la placa (`345` studs, sin reflejo solar), anatomía detallada de la bacteria (doble membrana, cilios, nucleoide violeta, ribosomas y 3 flagelos `Beam`), bacteria nadando a `18.0 st/s` con `[F3]`, `NucleoATP` multicapa, Jardín de nutrientes, Bosque de biopelícula, Depósitos tóxicos y bacteria ralentizada dentro de biopelícula (`LENTO -20%`).
-- **Prueba F — Perfilado de rendimiento (`SceneAnalysisService` en Playtest):**
-  - **Piezas totales en `Workspace`:** `322` (`302` estáticas en `ColoniaArena` + portadores/nodos del pool).
-  - **Instancias totales:** `1.006` (`3D Objects = 325`, `UI = 171`, `Particles = 14`, `Lights = 5`, `PostProcessing = 4`, `UnparentedOK = true`).
-  - **Tamaño del paquete `SnapshotPvP`:** `383 bytes` JSON (~`7.5 KB/s` por cliente a `20 Hz`).
-  - **FPS en Studio sin foco de ventana:** `15.0 FPS` (`66.6 ms`, límite automático de ahorro de energía de Roblox Studio en segundo plano; `TotalScriptKB = 1560.2 KB`, cero fugas de instancias).
+  - Verificados `929`+ pasos secuenciados (`Err: 0.000 st | p95: 0.000 st`) recorriendo la arena hasta `R = 188.4`, pasando por `NucleoATP`, `Biopelicula` y `ZonaToxica` (`Anim: Toxic`, indicador HUD `☣️ DAÑO TÓXICO`).
+  - Velocidad crucero normal: **`18.0 st/s`**; transición exacta en biopelícula: **`14.4 st/s`** (`-20%`).
+- **Prueba B — Cadencia real de servidor y pruebas de sincronización en Studio (`Edit`):**
+  - **Cadencia real `PartidaPvP.avanzarTiempo` (10.000 s en `Running` con jitter de `dt`):** **`200` pasos / `200` snapshots = `20.00 Hz` exactos** (`recortado = 0.000 s`). Con tirones severos inducidos (`0.14 s` y `0.32 s` a lo largo de `15.310 s`): `302` snapshots = `19.73 Hz`, `avgInt = 50.80 ms`, `recortado = 0.070 s`.
+  - **`InterpoladorRemoto` con reloj `Workspace:GetServerTimeNow()`:**
+    - `LAN` (`22 ms` unidireccional, `±5 ms` jitter): `buf=3`, `retraso=101.0 ms`, `Hermite=98.3%`, `Extrap=0.0%`, `rechazadas=0`.
+    - `JITTER_LOSS_OOO` (`90 ms` unidireccional / ~180 ms RTT, `±35 ms` jitter, pérdida `1/8`, duplicado, paquete antiguo, inversión brusca, respawn `rg 1→2`): `buf=3`, `retraso=250.0 ms`, `Hermite=93.9%`, `Lineal=1.5%`, `Extrap=0.5%` (`maxExtrap=30.0 ms`), `rechazadas=3`, `reinicios=3`.
+    - `CORTE_EXTRAP_HOLD` (pausa de paquetes de `350 ms`): `retraso=128.3 ms`, `Hermite=88.9%`, `Lineal=2.7%`, `Extrap=2.4%` (`maxExtrap=125.0 ms` exacto), `Hold=4.1%`.
+  - **`PrediccionLocal` (biopelícula, cambios de dirección, stalls `0.25 s` / `0.60 s` y respawn `rg 1→2`):** `seq=63/conf=63 (0 pend)`, `errP95=0.000 st`, `errPico=0.000 st`, `stalls=2`.
+- **Prueba C — Simulador de red en Playtest (`settings().Network.IncomingReplicationLag`, restablecido a `0` al finalizar):**
+  - **LAN (`0 ms` lag añadido):** `Ping RTT: 1–13 ms | Snap: 20.0 Hz (400–412 B) | Int: 49.9–50.2 ms | Jitter: 0.4–0.9 ms | Err p95: 0.000 st`.
+  - **Latencia media (`0.025 s`, ~50 ms RTT):** `Snap: 19.9 Hz (423 B) | Int: 49.7 ms | Jitter: 1.6 ms | Edad: 96 ms | Err p95: 0.005 st (Pico: 0.900 st transitorio)`.
+  - **Latencia alta (`0.090 s`, ~180 ms RTT):** `Snap: 20.0 Hz (430 B) | Int: 49.8 ms | Jitter: 1.8 ms | Edad: 148 ms | Err p95: 0.000 st (Pico: 0.008 st)`.
+- **Prueba D — Precarga real de assets y audio (`ContentProvider:PreloadAsync`):**
+  - **20/20 PNG PvP cargados sin fallos** (`76.7 ms` en `Edit`; `Assets: 20/20 OK` confirmado en vivo en `[F3]`), incluyendo los spritesheets regenerados `129136547590782` y `107239859150090` (`256×256` por cuadro en Roblox CDN).
+  - **12/12 SFX únicos cargados sin fallos** (`363.9 ms` en `Edit`).
+- **Prueba E — Calidad visual (`screen_capture` reales en Playtest) y Benchmarks con ventana enfocada (`RobloxStudioBeta` en primer plano):**
+  - Verificadas visualmente 5 capturas definitivas: reposo `[F3]` (`Idle`), desplazamiento con estela y 3 flagelos detrás (`Moving`), captura/proximidad a `NucleoATP`, zona tóxica (`☣️ DAÑO TÓXICO`) y muestra visual controlada de los 4 tintes cromáticos + proyectiles modernos (limpiada tras capturar).
+  - **FPS en primer plano por perfil de calidad (1660×586):**
+    - **`Alto`:** `Prom 58–60 FPS` (actual `51–62 FPS`, mín `32–56 FPS`, `16.4–17.6 ms`), `Snap: 20.0–20.4 Hz`.
+    - **`Medio`:** `Prom 57 FPS` (mín `36 FPS`, `17.6±2.7 ms`), `Snap: 19.9 Hz`.
+    - **`Bajo`:** `Prom 56 FPS` (mín `38 FPS`, `17.8±2.1 ms`), `Snap: 20.0 Hz`.
+- **Prueba F — Consola (`get_console_output`):** `[Colonia: Mutación] Servidor PvP autoritativo listo.`, cero errores de scripts del juego (únicamente el fallback esperado de `DataStoreService 502` en Studio sin API habilitada).
 
 ---
 

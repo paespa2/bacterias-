@@ -1,4 +1,19 @@
-# Arte de sprites: guía y prompts (Higgsfield)
+# Arte, Spritesheets y Audio — Colonia: Mutación
+
+## 1. Paquete PvP publicado (`assets/`, `Assets.PvP`)
+
+En la rama `polish/pvp-motion-visual-quality` el modo PvP utiliza **20 recursos PNG RGBA** publicados en Roblox (`assets/MANIFEST.json`) y **12 efectos de sonido únicos** precargados desde `ContentProvider:PreloadAsync`:
+
+- **Spritesheets de bacteria (`PlayerIdle` `rbxassetid://129136547590782`, `PlayerMove` `rbxassetid://107239859150090`):**
+  - Generados de forma determinista con `tools/generate_assets.ps1` en `2048×512` (4 cuadros de `512×512`) con `Graphics.SetClip` por celda (`SeamAlphaSum = 0`, cero sangrado entre cuadros) y sombreado acromático neutro para que los 4 colores de jugador (`PvPConfig.ColoresJugadores`) tiñan limpiamente membrana, orgánulos y flagelos sin perder contraste.
+  - **Nota técnica de Roblox CDN:** al subir una textura de `2048×512`, el CDN de Roblox la sirve en runtime reescalada a `1024×256`, por lo que cada cuadro ocupa `256×256`. Por ello `Assets.PvP.Animacion.TamanoCuadro = 256`.
+  - **Integración en `RenderizadorPvP.luau`:** reproductor por acumulador (`Idle` a `6 FPS`, `Move` a `12 FPS` escalado por velocidad), `ImageRectSize = (256, 256)`, `ROTACION_BASE_SPRITE = 0` alineado con `CFrame.lookAt(pos, pos + heading)` (membrana frontal al frente y 3 flagelos detrás), máquina visual de **10 estados** (`Idle`, `Moving`, `Turning`, `Damaged`, `Toxic`, `Biofilm`, `Protected`, `ATPBoost`, `Dying`, `Respawning`) sin duplicar anatomía interna.
+- **Precarga y verificación real en Studio:** `ContentProvider:PreloadAsync` confirmó **`20/20 PNG OK` (`0` fallos en `76.7 ms`)** y **`12/12 SFX únicos OK` (`0` fallos en `363.9 ms`)**.
+- **Respaldo de audio original (`assets/audio/`, `tools/generate_audio.ps1`):** además de los 12 SFX verificados en `Assets.Sonidos`, el repositorio incluye 11 archivos `.wav` procedimentales originales y su `MANIFEST_AUDIO.json`.
+
+---
+
+## 2. Guía histórica de sprites (modo PvE legado / referencia Higgsfield)
 
 Cómo usar: genera cada sprite con el prompt de su sección (antepuesto el bloque **Estilo común**), sube el PNG a Creator Hub y pega el id en `src/shared/Assets.luau` (`Assets.Sprites`).
 

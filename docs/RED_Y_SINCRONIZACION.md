@@ -7,7 +7,7 @@ Todos los eventos viven en `ReplicatedStorage.BacteriasRemotos` y son creados un
 | Remoto | Dirección | Frecuencia | Uso |
 |---|---|---|---|
 | `EntradaPvP` | Cliente → Servidor | `20 Hz` (tope `35/s`) | Envío de paquete secuenciado `(seq, dx, dz)` normalizado |
-| `SnapshotPvP` | Servidor → Todos | `20 Hz` | Estado autoritativo (`st`, jugadores con `vx, vz, seq`, proyectiles y mapa) |
+| `SnapshotPvP` | Servidor → Todos | `20.00 Hz` | Estado autoritativo (`st`, `ts = Workspace:GetServerTimeNow()`, jugadores con `vx, vz, seq, rg`, proyectiles y mapa) |
 | `EstadoPvP` | Servidor → Cliente(s) | Por evento | Cambios de fase (`Waiting`/`Countdown`/`Running`/`Finished`), ganador y tabla final |
 | `ComprarMejora`, `ComprarCepa`, `ElegirCepa` | Cliente → Servidor | Bajo demanda | Compras y selección permanente en `DatosJugador.luau` |
 | `RunIniciada`, `RunTerminada` | Cliente → Servidor | Deshabilitados | Stubs legados sin concesión de ADN |
@@ -20,8 +20,8 @@ Todos los eventos viven en `ReplicatedStorage.BacteriasRemotos` y son creados un
 entradaRemoto:FireServer(seq: number, dx: number, dz: number)
 ```
 
-- El cliente (`EntradaPvP.luau`) muestrea la intención de movimiento a paso fijo de `20 Hz` (`1/20 s = 50 ms`), incrementa `seq` (`1, 2, 3...`), registra el comando en `PrediccionLocal` y lo envía al servidor (omitiendo reposos repetidos una vez que la bacteria ya frenó por completo).
-- El servidor valida que `seq` sea entero positivo y estrictamente mayor que `ultimaSeq`, rechazando paquetes duplicados, desordenados, con `NaN`/`Inf`, magnitudes `> 1.5` o ráfagas `> 35/s`.
+- El cliente (`EntradaPvP.luau`) muestrea la intención de movimiento a paso fijo de `20 Hz` (`1/20 s = 50 ms`) mediante `emitirPaso(dx, dz, enMovimiento)` que devuelve `(seq, dirUsadaX, dirUsadaZ)`. Si el limitador local retiene un envío, `PrediccionLocal` conoce exactamente qué dirección fue enviada y evita desincronizarse.
+- El servidor valida que `seq` sea entero positivo y estrictamente mayor que `ultimaSeq`, rechazando paquetes duplicados, desordenados, con saltos absurdos, `NaN`/`Inf`, magnitudes `> 1.5` o ráfagas `> 35/s`.
 - Nunca se envían coordenadas `(x, z)`, velocidades calculadas, objetivos ni daño.
 
 ---
@@ -53,12 +53,13 @@ entradaRemoto:FireServer(seq: number, dx: number, dz: number)
 
 ## 4. Contrato de `SnapshotPvP` (Servidor → Clientes @ 20 Hz)
 
-Los valores numéricos flotantes se redondean a 2 decimales (`st` a 3 decimales = `1 ms`) en `SimulacionPvP.construirSnapshot` (~`383 bytes` en JSON, `~7.5 KB/s` a `20 Hz`). **No se transmite geometría estática del mapa.**
+Los valores numéricos flotantes se redondean a 2 decimales (`st` y `ts` a 3 decimales = `1 ms`) en `SimulacionPvP.construirSnapshot` (~`400–430 bytes` en JSON, `~8.0 KB/s` a `20.00 Hz`). `PartidaPvP.avanzarTiempo` usa acumuladores con resto para simular a `20 Hz` y emitir snapshots a `20.00 Hz` reales sin deriva por `dt` variable. **No se transmite geometría estática del mapa.**
 
 ```lua
 {
 	t = number,  -- segundos restantes de la ronda (entero)
-	st = number, -- reloj de simulación del servidor en segundos (precisión 1 ms)
+	st = number, -- reloj lógico de simulación del servidor (acumulado en PasoFijo)
+	ts = number, -- timestamp sincronizado Workspace:GetServerTimeNow()
 	j = {
 		{
 			id = number,    -- UserId
@@ -69,6 +70,7 @@ Los valores numéricos flotantes se redondean a 2 decimales (`st` a 3 decimales 
 			vx = number,    -- velocidad autoritativa X
 			vz = number,    -- velocidad autoritativa Z
 			seq = number,   -- última secuencia de EntradaPvP procesada por el servidor
+			rg = number,    -- generación de aparición/respawn (incrementa en cada respawn)
 			v = number,     -- vida actual (ceil)
 			vm = number,    -- vida máxima (100)
 			k = number,     -- eliminaciones
@@ -108,10 +110,13 @@ Los valores numéricos flotantes se redondean a 2 decimales (`st` a 3 decimales 
 
 - **Jugador local (`PrediccionLocal.luau` + `CinematicaPvP.luau`):**
   1. Al generar cada entrada `seq` a `20 Hz`, el cliente integra localmente `CinematicaPvP.integrarPaso` (incluyendo biopelícula `-20%` y deslizamiento tangencial en `R = 188.4`) y guarda `{ seq, dx, dz, dt }` en una cola pendiente.
-  2. Al recibir `SnapshotPvP`, descarta las entradas con `cmd.seq <= snap.seq`, parte del estado autoritativo `(x, z, vx, vz)` y **re-simula las entradas pendientes**.
-  3. Cualquier diferencia residual respecto a la posición visual previa se absorbe en un offset visual amortiguado exponencialmente (`exp(-18 * dt)`), haciendo un salto limpio únicamente si el error supera `UmbralSnapReconciliacion = 14` studs (reapariciones).
+  2. Ante pausas de frame (`dt > 0.20 s` o `dt > 0.50 s`), contabiliza `stallsAcumulador`, acota los pasos por frame y se resincroniza de forma segura sin desbordar acumuladores ni corromper la cola pendiente.
+  3. Al recibir `SnapshotPvP`, descarta las entradas con `cmd.seq <= snap.seq`, parte del estado autoritativo `(x, z, vx, vz)` y **re-simula las entradas pendientes**, calculando la métrica `errorP95` sobre una ventana deslizante de `120` muestras. Si detecta cambio de generación de respawn (`rg`), reinicia la predicción sin interpolar el salto.
+  4. Cualquier diferencia residual respecto a la posición visual previa se absorbe en un offset visual acotado y amortiguado exponencialmente (`exp(-18 * dt)`), haciendo un salto limpio únicamente si supera `UmbralSnapReconciliacion = 12` studs.
 - **Jugadores remotos (`InterpoladorRemoto.luau`):**
-  - Almacena un buffer cronológico de snapshots `(st, x, z, vx, vz, vivo)` por `UserId` y renderiza en `t_render = relojServidorEstimado - 0.11 s` (`RetrasoInterpolacion = 110 ms`).
-  - Entre dos muestras consecutivas `(S0, S1)` aplica **interpolación cúbica de Hermite** empleando las velocidades autoritativas `(vx, vz)` escaladas por `h = S1.st - S0.st`.
-  - Si un paquete se retrasa, extrapola linealmente durante un máximo de `MaxExtrapolacion = 0.15 s` (`150 ms`) y luego mantiene posición (`Hold`) sin derivar indefinidamente. Al detectar reaparición (`!vivo → vivo` o salto `> 22` studs), limpia el buffer para no cruzar el mapa.
-- **Proyectiles (`RenderizadorPvP.luau`):** avance suave por frame empleando `(vx, vz)` autoritativos acotado entre snapshots de `20 Hz`, con estela direccional `Trail` y efecto de impacto al desaparecer sobre un objetivo.
+  - Utiliza **`Workspace:GetServerTimeNow()`** tanto en `ts` del snapshot como en el cliente (`t_render = Workspace:GetServerTimeNow() - retrasoActual`), eliminando cualquier resta imprecisa `st - os.clock()`. Además mantiene estricta monotonía en `t_render`.
+  - Mantiene un buffer cronológico de hasta `20` muestras por `UserId`, ordena cronológicamente y rechaza paquetes duplicados o antiguos (`<= ultimoTRender` o `< lista[1].ts`). Al morir, reaparecer (`rg` distinto) o detectar salto legítimo (`> 28` studs), limpia el buffer de inmediato.
+  - **Retraso adaptativo (`80–250 ms`, inicial `120 ms`):** combina `edadLlegadaMedia`, intervalo medio entre paquetes, `jitter` medio, proporción de extrapolaciones y muestras tardías, con transición exponencial amortiguada.
+  - Entre dos muestras consecutivas `(S0, S1)` aplica **interpolación cúbica de Hermite**, con **respaldo lineal automático** si `dt > 0.30 s`, inversión brusca (`dot(v0, v1) < -12`) u *overshoot* excesivo (`> 1.1` studs).
+  - Si se agota el buffer futuro, extrapola con velocidad atenuada durante un máximo estricto de `MaxExtrapolacion = 0.125 s` (`125 ms`) respetando el radio de arena y luego pasa a `Hold` fijo sin derivar indefinidamente.
+- **Proyectiles (`RenderizadorPvP.luau`):** avance suave por frame basado en `Workspace:GetServerTimeNow() - ultimoSnapshotTs` (acotado a `0.10 s`) empleando `(vx, vz)` autoritativos, estela direccional `Trail` y estallido de impacto.
