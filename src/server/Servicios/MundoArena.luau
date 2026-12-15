@@ -68,12 +68,42 @@ local function vincularJugador(player: Player)
 end
 
 local function configurarIluminacion()
-	Lighting.ClockTime = 14
-	Lighting.Brightness = 1.35
-	Lighting.Ambient = Color3.fromRGB(110, 145, 160)
-	Lighting.OutdoorAmbient = Color3.fromRGB(115, 150, 165)
+	Lighting.ClockTime = 0
+	Lighting.Brightness = 1.6
+	Lighting.Ambient = Color3.fromRGB(120, 165, 185)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 165, 185)
 	Lighting.EnvironmentSpecularScale = 0
+	Lighting.EnvironmentDiffuseScale = 0
 	Lighting.GlobalShadows = false
+
+	local cc = Lighting:FindFirstChild("ColoniaColor") :: ColorCorrectionEffect?
+	if not cc or not cc:IsA("ColorCorrectionEffect") then
+		if cc then
+			cc:Destroy()
+		end
+		cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "ColoniaColor"
+		cc.Parent = Lighting
+	end
+	cc.Enabled = true
+	cc.Brightness = 0.02
+	cc.Contrast = 0.14
+	cc.Saturation = 0.16
+	cc.TintColor = Color3.fromRGB(238, 251, 255)
+
+	local bloom = Lighting:FindFirstChild("ColoniaBloom") :: BloomEffect?
+	if not bloom or not bloom:IsA("BloomEffect") then
+		if bloom then
+			bloom:Destroy()
+		end
+		bloom = Instance.new("BloomEffect")
+		bloom.Name = "ColoniaBloom"
+		bloom.Parent = Lighting
+	end
+	bloom.Enabled = true
+	bloom.Intensity = 0.34
+	bloom.Size = 22
+	bloom.Threshold = 0.88
 end
 
 local function limpiarPiezasLegadas()

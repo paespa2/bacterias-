@@ -1,7 +1,8 @@
 --[[
 	ControladorPvP.luau
-	Orquesta el cliente PvP: conecta los remotos EstadoPvP/SnapshotPvP/EntradaPvP,
-	actualiza entrada, renderizado, sonido e interfaz en un único bucle RenderStepped.
+	Orquesta el cliente PvP: conecta EstadoPvP/SnapshotPvP/EntradaPvP, coordina el sistema
+	compartido EfectosVisualesPvP, el renderizador con predicción/interpolación/cámara Spring,
+	la animación del mapa, los perfiles de calidad [G] y el panel diagnóstico [F3].
 ]]
 
 local Players = game:GetService("Players")
@@ -14,17 +15,21 @@ local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
 local Sonido = require(carpetaShared:WaitForChild("Sonido"))
 
 local EntradaPvP = require(script.Parent:WaitForChild("EntradaPvP"))
+local EfectosVisualesPvP = require(script.Parent:WaitForChild("EfectosVisualesPvP"))
 local RenderizadorPvP = require(script.Parent:WaitForChild("RenderizadorPvP"))
 local RenderizadorMapaPvP = require(script.Parent:WaitForChild("RenderizadorMapaPvP"))
 local InterfazPvP = require(script.Parent:WaitForChild("InterfazPvP"))
+local PanelDiagnosticoPvP = require(script.Parent:WaitForChild("PanelDiagnosticoPvP"))
 
 local ControladorPvP = {}
 
 local activo = false
 local conexiones: { RBXScriptConnection } = {}
+local vfxActivo: any = nil
 local renderizadorActivo: any = nil
 local renderizadorMapaActivo: any = nil
 local interfazActiva: any = nil
+local diagnosticoActivo: any = nil
 
 function ControladorPvP.iniciar()
 	if activo then
@@ -38,14 +43,36 @@ function ControladorPvP.iniciar()
 	local snapshotRemoto = remotos:WaitForChild(PvPConfig.Remotos.SnapshotPvP) :: RemoteEvent
 	local estadoRemoto = remotos:WaitForChild(PvPConfig.Remotos.EstadoPvP) :: RemoteEvent
 
+	local vfx = EfectosVisualesPvP.crear()
 	local entrada = EntradaPvP.crear(entradaRemoto)
-	local renderizador = RenderizadorPvP.crear(jugador.UserId)
-	local renderizadorMapa = RenderizadorMapaPvP.crear()
+	local renderizador = RenderizadorPvP.crear(jugador.UserId, vfx)
+	local renderizadorMapa = RenderizadorMapaPvP.crear(vfx)
 	local interfaz = InterfazPvP.crear(jugador.UserId)
+	local diagnostico = PanelDiagnosticoPvP.crear()
 
+	vfxActivo = vfx
 	renderizadorActivo = renderizador
 	renderizadorMapaActivo = renderizadorMapa
 	interfazActiva = interfaz
+	diagnosticoActivo = diagnostico
+
+	local ordenCalidad = PvPConfig.Calidad.Orden
+	local idxCalidad = #ordenCalidad -- "Alto" por defecto
+
+	local function aplicarCalidad(idx: number)
+		idxCalidad = ((idx - 1) % #ordenCalidad) + 1
+		local nombre = ordenCalidad[idxCalidad]
+		renderizador.establecerCalidad(nombre)
+		renderizadorMapa.establecerCalidad(nombre)
+		interfaz.establecerCalidadTexto(nombre)
+	end
+
+	local function ciclarCalidad()
+		aplicarCalidad(idxCalidad + 1)
+	end
+
+	interfaz.onCambiarCalidad(ciclarCalidad)
+	aplicarCalidad(idxCalidad)
 
 	local estadoActual = PvPConfig.Estados.Waiting
 	local localParticipa = false
@@ -122,8 +149,15 @@ function ControladorPvP.iniciar()
 	table.insert(
 		conexiones,
 		UserInputService.InputBegan:Connect(function(input: InputObject, procesado: boolean)
-			if not procesado and input.KeyCode == Enum.KeyCode.M then
+			if procesado then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.M then
 				Sonido.alternarSilencio()
+			elseif input.KeyCode == Enum.KeyCode.F3 then
+				diagnostico.alternar()
+			elseif input.KeyCode == Enum.KeyCode.G then
+				ciclarCalidad()
 			end
 		end)
 	)
@@ -137,12 +171,42 @@ function ControladorPvP.iniciar()
 			)
 				and localParticipa
 				and localVivo
-			entrada.actualizar(puedeMoverse)
-			local dx, dz = entrada.obtenerDireccionLocal()
-			renderizador.dibujar(dt, dx, dz, puedeMoverse, estadoActual)
+			local dx, dz = entrada.muestrear(puedeMoverse)
+			renderizador.dibujar(
+				dt,
+				dx,
+				dz,
+				puedeMoverse,
+				estadoActual,
+				function(sx: number, sz: number, enMov: boolean): number?
+					return entrada.emitirPaso(sx, sz, enMov)
+				end
+			)
 			renderizadorMapa.actualizar(os.clock())
+			diagnostico.actualizar(
+				dt,
+				if diagnostico.estaVisible() then renderizador.obtenerTelemetria() else nil
+			)
 		end)
 	)
+end
+
+function ControladorPvP.obtenerTelemetria(): { [string]: any }?
+	if renderizadorActivo then
+		return renderizadorActivo.obtenerTelemetria()
+	end
+	return nil
+end
+
+function ControladorPvP.alternarDiagnostico(estado: boolean?)
+	if not diagnosticoActivo then
+		return
+	end
+	if estado ~= nil then
+		diagnosticoActivo.establecerVisible(estado)
+	else
+		diagnosticoActivo.alternar()
+	end
 end
 
 function ControladorPvP.detener()
@@ -163,9 +227,17 @@ function ControladorPvP.detener()
 		renderizadorMapaActivo.destruir()
 		renderizadorMapaActivo = nil
 	end
+	if vfxActivo then
+		vfxActivo.destruir()
+		vfxActivo = nil
+	end
 	if interfazActiva then
 		interfazActiva.destruir()
 		interfazActiva = nil
+	end
+	if diagnosticoActivo then
+		diagnosticoActivo.destruir()
+		diagnosticoActivo = nil
 	end
 end
 

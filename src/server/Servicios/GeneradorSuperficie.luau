@@ -7,7 +7,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
+local Assets = require(carpetaShared:WaitForChild("Assets"))
 
 local GeneradorSuperficie = {}
 
@@ -120,8 +122,8 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		0
 	)
 
-	-- Agar oscuro bioluminiscente (las bacterias y objetivos resaltan con máximo contraste)
-	crearDisco(
+	-- Agar oscuro bioluminiscente con textura celular microscópica real
+	local placaAgar = crearDisco(
 		carpetas.Superficie,
 		"PlacaAgar",
 		0,
@@ -133,18 +135,41 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		Enum.Material.SmoothPlastic,
 		0
 	)
-	-- Estrato central sutil para guiar la vista hacia el núcleo ATP
+	local texBase = Assets.resolver(Assets.PvP.Mapa.AgarBase)
+	local texNoise = Assets.resolver(Assets.PvP.Mapa.AgarNoise)
+	if texBase then
+		local t1 = Instance.new("Texture")
+		t1.Name = "AgarTexturaBase"
+		t1.Face = Enum.NormalId.Right -- cara superior del cilindro rotado 90°
+		t1.Texture = texBase
+		t1.StudsPerTileU = 46
+		t1.StudsPerTileV = 46
+		t1.Transparency = 0.22
+		t1.Parent = placaAgar
+	end
+	if texNoise then
+		local t2 = Instance.new("Texture")
+		t2.Name = "AgarRuidoCelular"
+		t2.Face = Enum.NormalId.Right
+		t2.Texture = texNoise
+		t2.StudsPerTileU = 34
+		t2.StudsPerTileV = 34
+		t2.Transparency = 0.55
+		t2.Parent = placaAgar
+	end
+
+	-- Capa sutil de profundidad orgánica sin reflejo especular
 	crearDisco(
 		carpetas.Superficie,
 		"EstratoCentral",
 		0,
-		0.01,
+		0.012,
 		0,
-		148,
+		132,
 		0.03,
-		Color3.fromRGB(22, 48, 66),
+		Color3.fromRGB(20, 46, 64),
 		Enum.Material.SmoothPlastic,
-		0.35
+		0.55
 	)
 end
 
@@ -305,7 +330,7 @@ local function construirMarcadoresSpawn(carpetas: CarpetasArena)
 			0.04,
 			sp.color,
 			Enum.Material.SmoothPlastic,
-			0.68
+			0.82
 		)
 		crearDisco(
 			carpetas.MarcadoresSpawn,
@@ -313,11 +338,11 @@ local function construirMarcadoresSpawn(carpetas: CarpetasArena)
 			sp.x,
 			0.06,
 			sp.z,
-			5.5,
+			4.6,
 			0.04,
 			sp.color,
-			Enum.Material.Neon,
-			0.45
+			Enum.Material.SmoothPlastic,
+			0.74
 		)
 	end
 end

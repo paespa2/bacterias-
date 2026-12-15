@@ -7,7 +7,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
+local Assets = require(carpetaShared:WaitForChild("Assets"))
 
 local InterfazPvP = {}
 
@@ -25,6 +27,14 @@ end
 
 local function redondear(inst: Instance, radio: number)
 	crear("UICorner", { CornerRadius = UDim.new(0, radio) }, inst)
+end
+
+local function bordeGlass(inst: Instance, color: Color3?, transp: number?)
+	crear("UIStroke", {
+		Color = color or Color3.fromRGB(68, 200, 215),
+		Transparency = transp or 0.58,
+		Thickness = 1.2,
+	}, inst)
 end
 
 local function formatoTiempo(seg: number): string
@@ -47,13 +57,14 @@ function InterfazPvP.crear(localUserId: number)
 
 	-- Barra superior: estado y temporizador
 	local barraTop = crear("Frame", {
-		Size = UDim2.fromOffset(320, 56),
-		Position = UDim2.new(0.5, -160, 0, 14),
-		BackgroundColor3 = Color3.fromRGB(14, 22, 30),
-		BackgroundTransparency = 0.15,
+		Size = UDim2.fromOffset(330, 58),
+		Position = UDim2.new(0.5, -165, 0, 14),
+		BackgroundColor3 = Color3.fromRGB(11, 20, 30),
+		BackgroundTransparency = 0.14,
 		BorderSizePixel = 0,
 	}, gui) :: Frame
 	redondear(barraTop, 14)
+	bordeGlass(barraTop, Color3.fromRGB(78, 220, 225), 0.52)
 
 	local lblEstado = crear("TextLabel", {
 		Size = UDim2.new(1, -16, 0, 20),
@@ -91,13 +102,30 @@ function InterfazPvP.crear(localUserId: number)
 
 	-- Tabla de posiciones en vivo (arriba derecha)
 	local panelTabla = crear("Frame", {
-		Size = UDim2.fromOffset(240, 156),
-		Position = UDim2.new(1, -254, 0, 14),
-		BackgroundColor3 = Color3.fromRGB(14, 22, 30),
-		BackgroundTransparency = 0.2,
+		Size = UDim2.fromOffset(244, 158),
+		Position = UDim2.new(1, -258, 0, 14),
+		BackgroundColor3 = Color3.fromRGB(11, 20, 30),
+		BackgroundTransparency = 0.18,
 		BorderSizePixel = 0,
 	}, gui) :: Frame
 	redondear(panelTabla, 12)
+	bordeGlass(panelTabla, Color3.fromRGB(78, 210, 215), 0.6)
+
+	local btnCalidad = crear("TextButton", {
+		Name = "BtnCalidad",
+		Size = UDim2.fromOffset(146, 26),
+		Position = UDim2.new(1, -160, 0, 178),
+		BackgroundColor3 = Color3.fromRGB(12, 22, 34),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Font = FUENTE,
+		TextSize = 12,
+		TextColor3 = Color3.fromRGB(150, 230, 225),
+		Text = "Calidad: Alto [G]",
+		AutoButtonColor = true,
+	}, gui) :: TextButton
+	redondear(btnCalidad, 8)
+	bordeGlass(btnCalidad, Color3.fromRGB(70, 195, 205), 0.55)
 
 	crear("TextLabel", {
 		Size = UDim2.new(1, -12, 0, 24),
@@ -130,13 +158,14 @@ function InterfazPvP.crear(localUserId: number)
 
 	-- HUD inferior del jugador local (vida, kills, muertes)
 	local panelJugador = crear("Frame", {
-		Size = UDim2.fromOffset(340, 68),
-		Position = UDim2.new(0.5, -170, 1, -86),
-		BackgroundColor3 = Color3.fromRGB(14, 22, 30),
-		BackgroundTransparency = 0.15,
+		Size = UDim2.fromOffset(360, 72),
+		Position = UDim2.new(0.5, -180, 1, -88),
+		BackgroundColor3 = Color3.fromRGB(11, 20, 30),
+		BackgroundTransparency = 0.14,
 		BorderSizePixel = 0,
 	}, gui) :: Frame
 	redondear(panelJugador, 14)
+	bordeGlass(panelJugador, Color3.fromRGB(78, 220, 225), 0.55)
 
 	local vidaFondo = crear("Frame", {
 		Size = UDim2.new(1, -24, 0, 22),
@@ -255,27 +284,60 @@ function InterfazPvP.crear(localUserId: number)
 		Text = "",
 	}, panelFin) :: TextLabel
 
-	-- Leyenda compacta de elementos del mapa (arriba izquierda)
+	-- Leyenda compacta de elementos del mapa con iconos reales (arriba izquierda)
 	local panelLeyenda = crear("Frame", {
-		Size = UDim2.fromOffset(250, 92),
+		Size = UDim2.fromOffset(260, 102),
 		Position = UDim2.fromOffset(14, 14),
-		BackgroundColor3 = Color3.fromRGB(12, 20, 30),
-		BackgroundTransparency = 0.25,
+		BackgroundColor3 = Color3.fromRGB(11, 20, 30),
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 	}, gui) :: Frame
 	redondear(panelLeyenda, 10)
+	bordeGlass(panelLeyenda, Color3.fromRGB(72, 205, 210), 0.58)
 
-	crear("TextLabel", {
-		Size = UDim2.new(1, -16, 1, -12),
-		Position = UDim2.fromOffset(8, 6),
-		BackgroundTransparency = 1,
-		Font = FUENTE,
-		TextSize = 12,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = Color3.fromRGB(205, 232, 232),
-		Text = "⚡ Núcleo ATP: +20% ataque (8s)\n💚 Nutriente: +20 vida\n🌀 Biopelícula: -20% velocidad\n☣️ Toxina: -4 vida/s tras 0.75s",
-	}, panelLeyenda)
+	local filasLeyenda = {
+		{
+			icon = Assets.resolver(Assets.PvP.IconosUI.ATP),
+			txt = "Núcleo ATP: +20% ataque (8s)",
+			col = Color3.fromRGB(255, 225, 110),
+		},
+		{
+			icon = Assets.resolver(Assets.PvP.IconosUI.Nutrient),
+			txt = "Nutriente: +20 vida",
+			col = Color3.fromRGB(135, 255, 145),
+		},
+		{
+			icon = Assets.resolver(Assets.PvP.IconosUI.Biofilm),
+			txt = "Biopelícula: -20% velocidad",
+			col = Color3.fromRGB(90, 235, 220),
+		},
+		{
+			icon = Assets.resolver(Assets.PvP.IconosUI.Toxic),
+			txt = "Toxina: -4 vida/s tras 0.75s",
+			col = Color3.fromRGB(245, 110, 160),
+		},
+	}
+	for idx, item in ipairs(filasLeyenda) do
+		local yOff = 6 + (idx - 1) * 23
+		if item.icon then
+			crear("ImageLabel", {
+				Size = UDim2.fromOffset(18, 18),
+				Position = UDim2.fromOffset(8, yOff + 1),
+				BackgroundTransparency = 1,
+				Image = item.icon,
+			}, panelLeyenda)
+		end
+		crear("TextLabel", {
+			Size = UDim2.new(1, -34, 0, 20),
+			Position = UDim2.fromOffset(30, yOff),
+			BackgroundTransparency = 1,
+			Font = FUENTE,
+			TextSize = 12,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = item.col,
+			Text = item.txt,
+		}, panelLeyenda)
+	end
 
 	-- Notificación breve de eventos ambientales / objetivos (auto-oculta)
 	local lblAlerta = crear("TextLabel", {
@@ -306,7 +368,22 @@ function InterfazPvP.crear(localUserId: number)
 		alertaHasta = os.clock() + (duracion or 2.4)
 	end
 
+	local callbackCalidad: (() -> ())? = nil
+	btnCalidad.MouseButton1Click:Connect(function()
+		if callbackCalidad then
+			callbackCalidad()
+		end
+	end)
+
 	local api = {}
+
+	function api.onCambiarCalidad(cb: () -> ())
+		callbackCalidad = cb
+	end
+
+	function api.establecerCalidadTexto(nombre: string)
+		btnCalidad.Text = string.format("Calidad: %s [G]", nombre)
+	end
 
 	function api.actualizarEstado(payload: any)
 		ultimoEstado = payload

@@ -91,17 +91,17 @@ local function construirJardinNutrientes(carpeta: Folder, rng: Random)
 				idx += 1
 				local ang = (j / 3) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
 				local d = rng:NextNumber(4, 9)
-				local s = rng:NextNumber(2.8, 4.2)
+				local s = rng:NextNumber(3.0, 4.4)
 				crearParte(
 					carpeta,
 					"CristalOrganico_" .. tostring(idx),
-					Enum.PartType.Block,
-					Vector3.new(s, 0.4, s),
+					Enum.PartType.Ball,
+					Vector3.new(s, s * 0.42, s * 0.65),
 					CFrame.new(g.x + math.cos(ang) * d, 0.18, g.z + math.sin(ang) * d)
 						* CFrame.Angles(0, ang, 0),
 					if j == 1 then Color3.fromRGB(130, 240, 120) else Color3.fromRGB(68, 205, 165),
-					Enum.Material.Neon,
-					0.25
+					Enum.Material.SmoothPlastic,
+					0.18
 				)
 			end
 		end
@@ -217,7 +217,7 @@ local function construirColoniaBacteriana(carpeta: Folder, rng: Random)
 					oz = math.sin(ang) * d
 				end
 				local diam = rng:NextNumber(3.8, 5.2)
-				crearParte(
+				local coco = crearParte(
 					carpeta,
 					"MacroCoco_" .. tostring(idx),
 					Enum.PartType.Ball,
@@ -226,6 +226,16 @@ local function construirColoniaBacteriana(carpeta: Folder, rng: Random)
 					Color3.fromRGB(132, 96, 178),
 					Enum.Material.SmoothPlastic,
 					0.12
+				)
+				crearParte(
+					coco,
+					"NucleoCoco_" .. tostring(idx),
+					Enum.PartType.Ball,
+					Vector3.new(diam * 0.45, diam * 0.26, diam * 0.45),
+					CFrame.new(c.x + ox, 0.26, c.z + oz),
+					Color3.fromRGB(210, 175, 248),
+					Enum.Material.SmoothPlastic,
+					0.1
 				)
 			end
 		end
@@ -254,6 +264,35 @@ local function construirColoniaBacteriana(carpeta: Folder, rng: Random)
 						else Color3.fromRGB(82, 192, 152),
 					Enum.Material.SmoothPlastic,
 					0.12
+				)
+			end
+		end
+	end
+
+	-- Espirilos curvos segmentados en Región D
+	local centrosEspirilos = {
+		{ x = -112, z = 132 },
+		{ x = -38, z = 118 },
+	}
+	for _, esp in ipairs(centrosEspirilos) do
+		if not estaCercaDeSpawnONucleo(esp.x, esp.z) then
+			local dir = rng:NextNumber(0, math.pi * 2)
+			for s = 1, 4 do
+				idx += 1
+				local t = (s - 2.5) * 3.4
+				local px = esp.x + math.cos(dir) * t - math.sin(dir) * math.sin(s * 1.3) * 1.8
+				local pz = esp.z + math.sin(dir) * t + math.cos(dir) * math.sin(s * 1.3) * 1.8
+				crearParte(
+					carpeta,
+					"MacroEspirilo_" .. tostring(idx),
+					Enum.PartType.Ball,
+					Vector3.new(3.2, 0.4, 3.2),
+					CFrame.new(px, 0.22, pz),
+					if s % 2 == 0
+						then Color3.fromRGB(115, 210, 225)
+						else Color3.fromRGB(80, 175, 200),
+					Enum.Material.SmoothPlastic,
+					0.14
 				)
 			end
 		end

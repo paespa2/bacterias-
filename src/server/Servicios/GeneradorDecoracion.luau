@@ -114,10 +114,10 @@ local function construirNutrientesDecorativos(carpeta: Folder, rng: Random)
 		local z = math.sin(ang) * r
 		if not estaCercaDeSpawn(x, z) then
 			creados += 1
-			local diam = rng:NextNumber(1.3, 2.0)
+			local diam = rng:NextNumber(1.4, 2.2)
 			crearParte(
 				carpeta,
-				"ParticulaJardin_" .. tostring(creados),
+				"FlotaNutriente_" .. tostring(creados),
 				Enum.PartType.Ball,
 				Vector3.new(diam, diam * 0.5, diam),
 				CFrame.new(x, 0.2, z),
@@ -125,7 +125,7 @@ local function construirNutrientesDecorativos(carpeta: Folder, rng: Random)
 					then Color3.fromRGB(130, 235, 90)
 					else Color3.fromRGB(70, 215, 200),
 				Enum.Material.Neon,
-				0.28
+				0.26
 			)
 		end
 	end
