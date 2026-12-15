@@ -17,13 +17,67 @@ PvPConfig.FrecuenciaSimulacion = 20
 PvPConfig.PasoFijo = 1 / PvPConfig.FrecuenciaSimulacion
 PvPConfig.MaxPasosPorFrame = 4
 
-PvPConfig.FrecuenciaSnapshot = 12
+PvPConfig.FrecuenciaSnapshot = 20
 PvPConfig.IntervaloSnapshot = 1 / PvPConfig.FrecuenciaSnapshot
 
-PvPConfig.FrecuenciaEntradaMax = 15
+PvPConfig.FrecuenciaEntradaMax = 20
 PvPConfig.IntervaloEntradaMin = 1 / PvPConfig.FrecuenciaEntradaMax
-PvPConfig.MaxEntradasPorSegundo = 25
-PvPConfig.TimeoutEntrada = 0.35
+PvPConfig.MaxEntradasPorSegundo = 35
+PvPConfig.TimeoutEntrada = 0.30
+
+-- Cinemática de movimiento (compartida servidor/cliente)
+PvPConfig.Movimiento = {
+	VelocidadMaxima = 18,
+	Aceleracion = 115,
+	Desaceleracion = 145,
+	AceleracionGiro = 195,
+	FriccionLateral = 12,
+	RetrasoInterpolacion = 0.11,
+	MaxExtrapolacion = 0.15,
+	UmbralSnapReconciliacion = 14,
+	SuavizadoErrorVisual = 18,
+}
+
+-- Cámara cenital amortiguada con Spring
+PvPConfig.Camara = {
+	AlturaGeneral = 340,
+	AlturaCombate = 95,
+	OmegaPosicion = 7.8,
+	OmegaZoom = 4.4,
+	OmegaAnticipacion = 5.5,
+	FactorAnticipacion = 0.34,
+	MaxAnticipacion = 6.5,
+	ZonaMuerta = 0.32,
+	AspectoReferencia = 1.45,
+}
+
+-- Perfiles de calidad visual (cliente)
+PvPConfig.Calidad = {
+	Orden = { "Bajo", "Medio", "Alto" },
+	Perfiles = {
+		Bajo = {
+			maxEfectos = 12,
+			multParticulas = 0.25,
+			bloom = false,
+			estelas = false,
+			animMapaCompleta = false,
+		},
+		Medio = {
+			maxEfectos = 28,
+			multParticulas = 0.65,
+			bloom = true,
+			estelas = true,
+			animMapaCompleta = true,
+		},
+		Alto = {
+			maxEfectos = 48,
+			multParticulas = 1.0,
+			bloom = true,
+			estelas = true,
+			animMapaCompleta = true,
+		},
+	},
+}
 
 -- Bacteria y arena (plano X-Z)
 PvPConfig.VidaInicial = 100

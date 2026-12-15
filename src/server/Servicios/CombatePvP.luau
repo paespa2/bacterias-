@@ -127,6 +127,8 @@ local function procesarReapariciones(
 				MovimientoPvP.elegirPosicionReaparicion(participantes, uid, esPosSeguraFn)
 			p.x = rx
 			p.z = rz
+			p.vx = 0
+			p.vz = 0
 			p.dirX = 0
 			p.dirZ = 0
 			p.vida = p.vidaMax
@@ -196,6 +198,8 @@ local function aplicarImpacto(
 	objetivo.vida = math.max(0, objetivo.vida - proyectil.dano)
 	if objetivo.vida <= 0 then
 		objetivo.vivo = false
+		objetivo.vx = 0
+		objetivo.vz = 0
 		objetivo.dirX = 0
 		objetivo.dirZ = 0
 		objetivo.muertes += 1

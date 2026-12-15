@@ -250,14 +250,14 @@ function PartidaPvP.crearControlador(
 		end
 	end
 
-	function api.recibirEntrada(userId: number, dx: any, dz: any): (boolean, string?)
+	function api.recibirEntrada(userId: number, seq: any, dx: any, dz: any): (boolean, string?)
 		if ctx.estado ~= Estados.Running and ctx.estado ~= Estados.Waiting then
 			return false, "fuera_de_ronda"
 		end
 		if not ctx.esParticipante[userId] then
 			return false, "espectador"
 		end
-		return SimulacionPvP.recibirEntrada(ctx.sim, userId, dx, dz, ctx.reloj)
+		return SimulacionPvP.recibirEntrada(ctx.sim, userId, seq, dx, dz, ctx.reloj)
 	end
 
 	function api.avanzarTiempo(dt: number)
@@ -389,8 +389,8 @@ function PartidaPvP.iniciar(carpetaRemotos: Folder)
 
 	table.insert(
 		conexiones,
-		entradaRemoto.OnServerEvent:Connect(function(player: Player, dx: any, dz: any)
-			controlador.recibirEntrada(player.UserId, dx, dz)
+		entradaRemoto.OnServerEvent:Connect(function(player: Player, seq: any, dx: any, dz: any)
+			controlador.recibirEntrada(player.UserId, seq, dx, dz)
 		end)
 	)
 

@@ -9,7 +9,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
+local CinematicaPvP = require(carpetaShared:WaitForChild("CinematicaPvP"))
 local CombatePvP = require(script.Parent:WaitForChild("CombatePvP"))
 
 local InteraccionMapaPvP = {}
@@ -50,7 +52,7 @@ local function puntoEnLobulos(x: number, z: number, grupos: { any }): boolean
 end
 
 function InteraccionMapaPvP.estaEnBiopelicula(x: number, z: number): boolean
-	return puntoEnLobulos(x, z, PvPConfig.Mapa.Biopelicula.Zonas)
+	return CinematicaPvP.estaEnBiopelicula(x, z)
 end
 
 function InteraccionMapaPvP.estaEnZonaToxica(x: number, z: number): boolean
@@ -137,6 +139,8 @@ local function actualizarTerrenoJugadores(
 				p.vida = math.max(0, p.vida - cfgTox.DanoPorSegundo * dt)
 				if p.vida <= 0 then
 					p.vivo = false
+					p.vx = 0
+					p.vz = 0
 					p.dirX = 0
 					p.dirZ = 0
 					p.muertes += 1

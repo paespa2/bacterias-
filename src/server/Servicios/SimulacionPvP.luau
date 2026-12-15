@@ -35,6 +35,9 @@ export type SnapshotJugador = {
 	c: number,
 	x: number,
 	z: number,
+	vx: number,
+	vz: number,
+	seq: number,
 	v: number,
 	vm: number,
 	k: number,
@@ -61,6 +64,7 @@ export type SnapshotProyectil = {
 
 export type Snapshot = {
 	t: number,
+	st: number,
 	j: { SnapshotJugador },
 	p: { SnapshotProyectil },
 	m: {
@@ -116,8 +120,14 @@ function SimulacionPvP.prepararParticipantes(
 			colorIdx = ((i - 1) % #PvPConfig.ColoresJugadores) + 1,
 			x = x,
 			z = z,
+			vx = 0,
+			vz = 0,
 			dirX = 0,
 			dirZ = 0,
+			dirActualX = if x ~= 0 then -x / math.abs(x) else 1,
+			dirActualZ = if z ~= 0 then -z / math.abs(z) else 0,
+			ultimaSecuenciaRecibida = 0,
+			ultimaSecuenciaProcesada = 0,
 			vida = PvPConfig.VidaInicial,
 			vidaMax = PvPConfig.VidaInicial,
 			vivo = true,
@@ -159,6 +169,7 @@ end
 function SimulacionPvP.recibirEntrada(
 	estadoSim: EstadoSim,
 	userId: number,
+	seq: any,
 	dx: any,
 	dz: any,
 	ahora: number
@@ -167,7 +178,7 @@ function SimulacionPvP.recibirEntrada(
 	if not p then
 		return false, "no_participante"
 	end
-	return MovimientoPvP.validarEntrada(p, dx, dz, ahora)
+	return MovimientoPvP.validarEntrada(p, seq, dx, dz, ahora)
 end
 
 function SimulacionPvP.pasoFijo(estadoSim: EstadoSim, dt: number, ahora: number)
@@ -194,6 +205,9 @@ function SimulacionPvP.construirSnapshot(
 			c = p.colorIdx,
 			x = redondear(p.x),
 			z = redondear(p.z),
+			vx = redondear(p.vx),
+			vz = redondear(p.vz),
+			seq = p.ultimaSecuenciaProcesada,
 			v = math.ceil(p.vida),
 			vm = p.vidaMax,
 			k = p.eliminaciones,
@@ -245,6 +259,7 @@ function SimulacionPvP.construirSnapshot(
 
 	return {
 		t = math.max(0, math.ceil(tiempoRestante)),
+		st = math.floor(ahora * 1000 + 0.5) / 1000,
 		j = listaJugadores,
 		p = listaProyectiles,
 		m = {

@@ -1,7 +1,8 @@
 --[[
 	EntradaPvP.luau
-	Captura la entrada de movimiento en PC (WASD/Flechas) y móvil (joystick virtual),
-	normaliza la dirección y la envía al servidor como máximo a 15 Hz.
+	Captura entradas en PC (WASD/Flechas) y móvil (joystick virtual vía PlayerModule),
+	normaliza la dirección y envía comandos secuenciales (seq, dx, dz) hacia el servidor
+	en sincronía con el paso fijo de 20 Hz.
 ]]
 
 local Players = game:GetService("Players")
@@ -84,51 +85,77 @@ end
 function EntradaPvP.crear(remotoEntrada: RemoteEvent)
 	asegurarControles()
 
-	local ultimoEnvio = 0
+	local secuencia = 0
 	local ultimoDx = 0
 	local ultimoDz = 0
 	local dirActualX = 0
 	local dirActualZ = 0
+	local rafagaInicio = 0
+	local enviadosEnVentana = 0
+	local silencioPendiente = 0
 
 	local api = {}
 
-	function api.actualizar(puedeMoverse: boolean)
+	function api.muestrear(puedeMoverse: boolean): (number, number)
 		local dx, dz = 0, 0
 		if puedeMoverse then
 			dx, dz = leerVectorCrudo()
 		end
 		dirActualX = dx
 		dirActualZ = dz
+		return dx, dz
+	end
 
-		local ahora = os.clock()
-		if ahora - ultimoEnvio < PvPConfig.IntervaloEntradaMin then
-			return
-		end
-
+	--[[
+		Invocado en cada paso fijo (20 Hz). Si existe intención de movimiento o frenado,
+		incrementa la secuencia, transmite al servidor y devuelve `seq` para el buffer local.
+	]]
+	function api.emitirPaso(dx: number, dz: number, enMovimiento: boolean): number?
 		local estaQuieto = (dx == 0 and dz == 0)
 		local estabaQuieto = (ultimoDx == 0 and ultimoDz == 0)
-		if estaQuieto and estabaQuieto then
-			return
+		if estaQuieto and estabaQuieto and not enMovimiento then
+			if silencioPendiente <= 0 then
+				return nil
+			end
+			silencioPendiente -= 1
+		else
+			silencioPendiente = 2
 		end
 
-		ultimoEnvio = ahora
+		local ahora = os.clock()
+		if ahora - rafagaInicio >= 1 then
+			rafagaInicio = ahora
+			enviadosEnVentana = 0
+		end
+		if enviadosEnVentana >= PvPConfig.MaxEntradasPorSegundo - 2 then
+			return nil
+		end
+
+		secuencia += 1
+		enviadosEnVentana += 1
 		ultimoDx = dx
 		ultimoDz = dz
-		remotoEntrada:FireServer(dx, dz)
+		remotoEntrada:FireServer(secuencia, dx, dz)
+		return secuencia
 	end
 
 	function api.obtenerDireccionLocal(): (number, number)
 		return dirActualX, dirActualZ
 	end
 
+	function api.obtenerUltimaSecuencia(): number
+		return secuencia
+	end
+
 	function api.reiniciar()
 		dirActualX = 0
 		dirActualZ = 0
+		silencioPendiente = 0
 		if ultimoDx ~= 0 or ultimoDz ~= 0 then
 			ultimoDx = 0
 			ultimoDz = 0
-			ultimoEnvio = os.clock()
-			remotoEntrada:FireServer(0, 0)
+			secuencia += 1
+			remotoEntrada:FireServer(secuencia, 0, 0)
 		end
 	end
 
