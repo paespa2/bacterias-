@@ -10,17 +10,22 @@
 
 ```text
 src/client/
-├── Cliente.client.luau          # Entrypoint (15 líneas): inicia ControladorPvP (o LegadoPvE si MODO_PVP = false)
+├── Cliente.client.luau              # Entrypoint (15 líneas): inicia ControladorPvP (o LegadoPvE si MODO_PVP = false)
 ├── PvP/
-│   ├── ControladorPvP.luau      # Orquestador del cliente: escucha EstadoPvP/SnapshotPvP y coordina entrada, render y HUD
-│   ├── EntradaPvP.luau          # Captura WASD/Flechas y joystick móvil (PlayerModule), normaliza y limita a <= 15 Hz
-│   ├── RenderizadorPvP.luau     # Dibuja bacterias, proyectiles, auras de estado y cámara cenital dual
-│   ├── RenderizadorMapaPvP.luau # Anima NucleoATP, 4 reservorios y depósitos tóxicos en Workspace.ColoniaArena
-│   └── InterfazPvP.luau         # HUD microscópico, tabla de posiciones, leyenda, avisos tácticos y pantallas de estado
+│   ├── ControladorPvP.luau          # Orquestador: red 20 Hz, predicción, Hermite, calidad [G] y diagnóstico [F3]
+│   ├── EntradaPvP.luau              # Captura WASD/Flechas y joystick móvil, secuencia y envía (seq, dx, dz) a 20 Hz
+│   ├── PrediccionLocal.luau         # Client-side prediction + server reconciliation con suavizado exponencial
+│   ├── InterpoladorRemoto.luau      # Buffer de snapshots + interpolación cúbica de Hermite (110 ms)
+│   ├── CamaraPvP.luau               # Cámara cenital dual amortiguada con resorte analítico y anticipación
+│   ├── EfectosVisualesPvP.luau      # Pool centralizado de VFX (impacto, muerte, respawn, curación, ATP, toxina)
+│   ├── RenderizadorPvP.luau         # Anatomía bacteriana multicapa, flagelos Beam, estelas, proyectiles y BulkMoveTo
+│   ├── RenderizadorMapaPvP.luau     # Anima NucleoATP, 4 reservorios, biopelícula y depósitos tóxicos
+│   ├── PanelDiagnosticoPvP.luau     # Panel activable con [F3] (FPS, Hz, ping, secuencias y error de predicción)
+│   └── InterfazPvP.luau             # HUD con iconos PNG publicados, selector de calidad [G], alertas y clasificación
 └── Modulos/
-    ├── PoolPiezas.luau          # Object pooling genérico de BaseParts locales (evita Instance.new/Destroy por frame)
-    ├── OcultarAvatares.luau     # Oculta avatares humanos de Roblox de todos los jugadores (incluidos respawns)
-    └── LegadoPvE.luau           # Prototipo PvE anterior encapsulado e inactivo por defecto (cero bucles activos en PvP)
+    ├── PoolPiezas.luau              # Object pooling genérico de BaseParts locales
+    ├── OcultarAvatares.luau         # Oculta avatares humanos de Roblox de todos los jugadores
+    └── LegadoPvE.luau               # Prototipo PvE anterior encapsulado e inactivo
 ```
 
 > **Aislamiento del modo legado:** Cuando `MODO_PVP = true`, `LegadoPvE.luau` ni siquiera se ejecuta; no existen bucles `RenderStepped` duplicados ni eventos de simulación PvE corriendo en paralelo.
@@ -32,34 +37,37 @@ src/client/
 - **PC:** Lee `UserInputService` (`W/A/S/D` y flechas direccionales).
 - **Móvil / Touch:** Consulta el vector de movimiento del `ControlModule` de `PlayerModule` para ofrecer joystick virtual nativo sin pantallas duplicadas.
 - **Normalización:** Cualquier diagonal se normaliza a magnitud `<= 1` antes de enviarse.
-- **Throttling:** Envía `EntradaPvP:FireServer(dirX, dirZ)` a un máximo de **15 Hz** (`PvPConfig.FrecuenciaEntradaMax`), y además envía inmediatamente cuando el jugador cambia de dirección o se detiene (`(0, 0)`), reduciendo tráfico sin perder respuesta.
-- **Autoridad:** Solo envía intención direccional `(dirX, dirZ)`, jamás coordenadas, daño ni objetivos.
+- **Throttling secuenciado:** Muestrea y envía `EntradaPvP:FireServer(seq, dirX, dirZ)` a **20 Hz** (`PvPConfig.FrecuenciaEntradaMax`), registrando simultáneamente el paso en `PrediccionLocal`.
+- **Autoridad:** Solo envía número de secuencia e intención direccional `(seq, dirX, dirZ)`, jamás coordenadas, velocidades, daño ni objetivos.
 
 ---
 
-## 3. Renderizado de Bacterias, Proyectiles y Cámara (`PvP/RenderizadorPvP.luau`)
+## 3. Anatomía Bacteriana, VFX y Cámara (`RenderizadorPvP.luau`, `EfectosVisualesPvP.luau`, `CamaraPvP.luau`)
 
-### 3.1. Representación Visual sin Avatares Humanos
-- `Modulos/OcultarAvatares.luau` oculta y desactiva colisiones locales de todos los `Character` de Roblox que entren o reaparezcan en el juego.
-- Cada `UserId` tiene una **única** representación bacteriana local (membrana + núcleo + indicador de vida + aura de estado), evitando duplicados.
-- Las actualizaciones de `CFrame` de bacterias y proyectiles se agrupan mediante **`workspace:BulkMoveTo`** con piezas recicladas desde `Modulos/PoolPiezas.luau`.
+### 3.1. Anatomía Celular Multicapa y Animación Orgánica
+Cada bacteria utiliza sprites PNG publicados en `Assets.PvP.Bacteria` sobre un portador orientado hacia la dirección real de avance, movido en lote con **`workspace:BulkMoveTo`**:
+- **Membrana exterior + cilios (`bacteria_membrane.png`) y segunda pared celular:** respiración sutil en reposo e inclinación/estiramiento hidrodinámico al acelerar (`squash & stretch`).
+- **Citoplasma oscuro con gradiente + 7 ribosomas/gránulos:** deriva orgánica continua en el interior celular.
+- **Nucleoide enrollado (`bacteria_nucleoid.png`):** cromatina violeta con plásmido central que responde con ligera inercia al cambio de velocidad.
+- **3 Flagelos dinámicos (`Beam` con `bacteria_flagella.png`) y estela (`Trail`):** oscilación sinusoidal suave en idle que aumenta su frecuencia y amplitud proporcionalmente a la rapidez real.
 
-### 3.2. Auras y Retroalimentación Visual sobre las Bacterias
-El renderizador lee las banderas autoritativas del snapshot para colorear/pulsar efectos directamente alrededor de cada bacteria:
-- **Protección post-respawn (`protegido`):** Halo translúcido parpadeante durante los `2 s` de inmunidad.
-- **Buff de Núcleo ATP (`buffAtp > 0`):** Aura dorada pulsante indicando `+20%` velocidad de ataque.
-- **Biopelícula (`enBiopelicula`):** Halo turquesa/verde viscoso indicando `-20%` velocidad de movimiento.
-- **Zona Tóxica (`enToxico` / `toxicoActivo`):** Halo morado/magenta de advertencia que se intensifica cuando el daño de `4 DPS` está activo.
+### 3.2. Estados Especiales y Sistema Centralizado de VFX (`EfectosVisualesPvP.luau`)
+- **Daño:** contracción celular breve, flash `bacteria_damage.png` y partículas de impacto.
+- **Protección post-respawn (`2 s`):** membrana energética cian (`energy_ring.png`).
+- **Buff de Núcleo ATP (`8 s`):** aura dorada y 3 partículas energéticas orbitando la bacteria.
+- **Biopelícula (`-20%` vel.):** 5 filamentos viscosos turquesa adheridos a la membrana.
+- **Toxicidad (`4 DPS`):** reacción magenta/rojiza pulsante y partículas de advertencia.
+- **Muerte y Reaparición:** desintegración celular (`cell_dissolve.png`) al morir y expansión progresiva de génesis al reaparecer, gestionadas desde el pool `Workspace.BacteriasVfxLocal` respetando el presupuesto del perfil de calidad (`Bajo = 12`, `Medio = 28`, `Alto = 48`).
 
-### 3.3. Sistema de Cámara Cenital Dual
-La cámara mantiene siempre perspectiva cenital 2D (mirando verticalmente hacia `-Y`), con transición suave (`VelocidadTransicionCamara = 4.5`):
+### 3.3. Cámara Cenital Amortiguada (`CamaraPvP.luau`)
+Implementa un resorte analítico críticamente amortiguado (independiente de los FPS):
+- **Posición (`OmegaPosicion = 7.8`):** seguimiento suave con zona muerta (`0.32` studs) para evitar micro-vibraciones.
+- **Anticipación (`OmegaAnticipacion = 5.5`, `FactorAnticipacion = 0.34`, tope `6.5` studs):** desplaza ligeramente el encuadre hacia la dirección de avance.
+- **Zoom dual (`OmegaZoom = 4.4`):** transición continua entre **Vista General (`340` studs)** y **Vista de Combate (`95` studs)**, adaptada a relaciones de aspecto estrechas (`AspectoReferencia = 1.45`).
 
-| Estado de Partida | Modo de Cámara | Altura (`Y`) | Comportamiento |
-|---|---|---|---|
-| `Waiting` (sin bacteria local) / `Countdown` / `Finished` | **Vista General** | `340` studs | Muestra la placa de Petri completa (`diámetro ~410`) centrada en `(0, 0)`. |
-| `Waiting` (solo con bacteria de práctica local) | **Vista de Combate** | `95` studs | Sigue suavemente a la bacteria local para que el jugador explore el mapa y pruebe las zonas mientras espera rival. |
-| `Running` (participante vivo) | **Vista de Combate** | `95` studs | Sigue suavemente a la bacteria local (con predicción visual reconciliada) mostrando entorno inmediato, rivales y proyectiles. |
-| `Running` (espectador o muerto) | **Vista General** | `340` studs | Permite observar el combate global hasta reaparecer o iniciar la siguiente ronda. |
+### 3.4. Perfiles de Calidad `[G]` y Diagnóstico `[F3]`
+- **Calidad (`[G]` o botón superior derecho del HUD):** alterna entre `Bajo`, `Medio` y `Alto` ajustando `ColoniaBloom`, estelas `Trail`, tasa de partículas y presupuesto de `EfectosVisualesPvP`.
+- **Panel `[F3]` (`PanelDiagnosticoPvP.luau`):** muestra en vivo FPS, perfil activo, Hz y edad de snapshots, ping estimado, secuencia local/confirmada, error de predicción (actual y pico), posiciones visual/autoritativa, velocidad en `st/s` y modo del interpolador remoto.
 
 ---
 

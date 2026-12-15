@@ -1,6 +1,6 @@
 # Mapa Microscópico y Mecánicas Ambientales — Colonia: Mutación
 
-> **Alcance:** Arquitectura de generación determinista del escenario `Workspace.ColoniaArena` (11 subcarpetas, 280 piezas estáticas), diseño espacial de los 4 sectores y lógica autoritativa en servidor de `NucleoATP`, Reservorios de Nutrientes, Zonas de Biopelícula y Depósitos Tóxicos.
+> **Alcance:** Arquitectura de generación determinista del escenario `Workspace.ColoniaArena` (11 subcarpetas, 302 piezas estáticas texturizadas con `Assets.PvP.Mapa`), iluminación microscópica de campo oscuro, diseño espacial de los 4 sectores y lógica autoritativa en servidor de `NucleoATP`, Reservorios de Nutrientes, Zonas de Biopelícula y Depósitos Tóxicos.
 
 ---
 
@@ -18,13 +18,11 @@ src/server/Servicios/
 └── InteraccionMapaPvP.luau     # Simulación autoritativa a 20 Hz de todas las mecánicas ambientales
 ```
 
-### Reglas Técnicas de Rendimiento y Seguridad Física
-Todas las **280 piezas estáticas** generadas en `Workspace.ColoniaArena` cumplen estrictamente:
-- `Anchored = true`
-- `CanCollide = false`
-- `CanTouch = false`
-- `CanQuery = false`
-- `CastShadow = false`
+### Reglas Técnicas de Rendimiento, Texturas e Iluminación
+Todas las **302 piezas estáticas** generadas en `Workspace.ColoniaArena` cumplen estrictamente:
+- `Anchored = true`, `CanCollide = false`, `CanTouch = false`, `CanQuery = false`, `CastShadow = false`.
+- **Texturas microscópicas publicadas (`Assets.PvP.Mapa`):** `agar_base.png` y `agar_noise.png` en mosaico sobre `PlacaAgar`, `biofilm_texture.png` + red de filamentos `Beam` en los lóbulos de biopelícula, `toxic_texture.png` + emisores de vapor/burbujas en los depósitos tóxicos y `nutrient_texture.png` en el `NucleoATP` (con 4 nodos orbitando y `PointLight` local) y en los 4 reservorios.
+- **Iluminación de campo oscuro (`MundoArena.luau`):** `Lighting.ClockTime = 0`, `Brightness = 1.6`, `EnvironmentSpecularScale = 0`, `EnvironmentDiffuseScale = 0`, `ColoniaColor` (`ColorCorrectionEffect`) y `ColoniaBloom` (`BloomEffect` controlado por perfil de calidad) para eliminar reflejos solares y resaltar bacterias y proyectiles.
 - Altura estrictamente por debajo del plano de bacterias y proyectiles para evitar oclusión visual desde la cámara cenital.
 - Ningún `Script` o `LocalScript` por pieza: toda la animación visual se centraliza en `src/client/PvP/RenderizadorMapaPvP.luau` y toda la lógica en `InteraccionMapaPvP.luau`.
 
@@ -32,7 +30,7 @@ Todas las **280 piezas estáticas** generadas en `Workspace.ColoniaArena` cumple
 
 ```text
 Workspace
-└── ColoniaArena (280 piezas estáticas)
+└── ColoniaArena (302 piezas estáticas)
     ├── Base                 # Disco de agar profundo, variaciones orgánicas y fondo oscuro 3000x3000
     ├── Borde                # Anillo exterior oscuro + borde interno translúcido/turquesa (radio visual = 190)
     ├── Superficie           # Capas de textura orgánica y manchas irregulares por sector

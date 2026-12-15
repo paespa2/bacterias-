@@ -33,3 +33,7 @@
 5. **Rediseño bioluminiscente y mecánicas ambientales (`93a8a7d`, `823d669`, `0b6a03a`, `2f3bedb`):**
    - Sustitución de los 4 círculos pastel por agar oscuro bioluminiscente y 4 sectores diferenciados (`280` piezas estáticas).
    - `InteraccionMapaPvP.luau` + `GeneradorObjetivos.luau` + `RenderizadorMapaPvP.luau`: `NucleoATP`, 4 reservorios de nutrientes, 2 zonas de biopelícula, 2 depósitos tóxicos y práctica solitaria en `Waiting`.
+6. **Modernización visual, arte publicado, cinemática 20 Hz y predicción/Hermite:**
+   - `CinematicaPvP.luau` compartida con aceleración/desaceleración, protocolo `(seq, dx, dz)` a `20 Hz`, snapshots a `20 Hz` con `st, vx, vz, seq`, `PrediccionLocal.luau` (reconciliación suave) e `InterpoladorRemoto.luau` (Hermite cúbico a `110 ms` + extrapolación `150 ms`).
+   - Paquete de 20 PNG RGBA (`assets/` + `tools/generate_assets.ps1`) publicados en Roblox y enlazados en `Assets.PvP` (`assets/MANIFEST.json`, `assets/SUBIDA_CREATOR_HUB.md`).
+   - Anatomía bacteriana viva con doble membrana, nucleoide, ribosomas, 3 flagelos `Beam` y estela `Trail`, proyectiles modernos, `EfectosVisualesPvP.luau` con pooling, `CamaraPvP.luau` con resorte críticamente amortiguado, iluminación de campo oscuro (`ColoniaColor` + `ColoniaBloom`), perfiles `Bajo/Medio/Alto` (`[G]`) y panel de diagnóstico `[F3]` (`PanelDiagnosticoPvP.luau`).

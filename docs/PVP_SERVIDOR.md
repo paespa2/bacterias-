@@ -20,7 +20,7 @@ Estados: `Waiting → Countdown → Running → Finished → Waiting`.
 |---|---|---|
 | `Waiting` | Indefinida | Espera un mínimo de `2` jugadores (`MinJugadores = 2`). Con `1` solo jugador crea su bacteria en modo práctica para recorrer el mapa sin iniciar la ronda. |
 | `Countdown` | `5 s` | Selecciona entre `2` y `4` participantes (`MaxJugadores = 4`), reinicia `SimulacionPvP` (spawns a `60` studs, `100` HP, `0` bajas, objetivos frescos) y bloquea movimiento y combate. Si las desconexiones dejan `< 2` jugadores, se cancela y vuelve a `Waiting`. |
-| `Running` | `180 s` | Ejecuta el paso fijo de `20 Hz` (`PasoFijo = 0.05 s`, tope `MaxPasosPorFrame = 4`) y emite snapshots a `12 Hz`. |
+| `Running` | `180 s` | Ejecuta el paso fijo de `20 Hz` (`PasoFijo = 0.05 s`, tope `MaxPasosPorFrame = 4`) y emite snapshots a `20 Hz`. |
 | `Finished` | `8 s` | Detiene combate y movimiento, calcula `clasificacion` y `ganador`, y tras `8 s` regresa a `Waiting` (o inicia nuevo `Countdown` si hay `≥ 2` jugadores). |
 
 ### Espectadores y desconexiones
@@ -29,16 +29,18 @@ Estados: `Waiting → Countdown → Running → Finished → Waiting`.
 
 ---
 
-## 3. Movimiento autoritativo (`src/server/Servicios/MovimientoPvP.luau`)
+## 3. Movimiento autoritativo (`src/server/Servicios/MovimientoPvP.luau` + `src/shared/CinematicaPvP.luau`)
 
 - **Validación de entradas (`validarEntrada`):**
-  - Límite de frecuencia por jugador: máximo `25` entradas/s (ventana deslizante de `1 s`).
+  - Protocolo secuenciado `(seq, dx, dz)` con verificación de secuencia entera monótona creciente (rechaza paquetes repetidos o antiguos `seq <= ultimaSeq`).
+  - Límite de frecuencia por jugador: máximo `35` entradas/s (`MaxEntradasPorSegundo = 35`, ventana deslizante de `1 s`).
   - Rechaza valores no numéricos, `NaN` (`v ~= v`), infinitos (`±math.huge`) y magnitudes `> 1.5` en componente o norma.
   - Normaliza diagonales (`mag > 1`) para evitar velocidad extra; aplica zona muerta (`< 0.05` → `(0, 0)`).
-- **Simulación (`avanzar`):**
-  - Velocidad base `18` studs/s; si `enBiopelicula == true` se multiplica por `0.8` (`14.4` studs/s).
-  - Si no llegan entradas en `0.35 s` (`TimeoutEntrada`), el servidor detiene el movimiento automáticamente.
-  - Proyecta cualquier posición fuera de `RadioArena - RadioBacteria` (`190 - 1.6 = 188.4` studs) de vuelta al borde circular.
+- **Cinemática determinista (`CinematicaPvP.integrarPaso`):**
+  - Velocidad máxima base `18` studs/s; si `estaEnBiopelicula(x, z)` es verdadero se multiplica por `0.8` (`14.4` studs/s).
+  - Integra aceleración (`115` studs/s²), desaceleración (`145` studs/s²), respuesta de giro al invertir dirección (`195` studs/s²) y fricción lateral (`12`) sobre `(vx, vz)`.
+  - Si no llegan entradas en `0.30 s` (`TimeoutEntrada`), el servidor anula la dirección deseada y desacelera suavemente hasta detenerse.
+  - Proyecta cualquier posición fuera de `RadioArena - RadioBacteria` (`190 - 1.6 = 188.4` studs) al borde circular eliminando únicamente la componente radial hacia afuera (deslizamiento tangencial fluido).
 - **Reaparición segura (`elegirPosicionReaparicion`):** evalúa `16` candidatos dentro de `RadioArena - MargenSpawn` (`160` studs), descartando puntos inseguros (`InteraccionMapaPvP.esPosicionSeguraSpawn`: zonas tóxicas, reservorios y radio del `NucleoATP`) y eligiendo el más alejado de enemigos vivos.
 
 ---

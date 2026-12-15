@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## 2026-12-14 — Modernización visual, paquete de arte publicado, cinemática 20 Hz, predicción/reconciliación e interpolación Hermite (`feature/pvp-authoritative-core`)
+
+- **Cinemática 20 Hz, protocolo secuenciado, predicción local e interpolación Hermite:**
+  - `src/shared/CinematicaPvP.luau` y `PvPConfig.Movimiento`: física determinista compartida servidor/cliente (`VelocidadMaxima = 18`, `Aceleracion = 115`, `Desaceleracion = 145`, `AceleracionGiro = 195`, `FriccionLateral = 12`, deslizamiento tangencial en el borde circular y penalización exacta `-20%` en `Biopelicula`).
+  - Red a `20 Hz` (`FrecuenciaEntradaMax = 20`, `FrecuenciaSimulacion = 20`, `FrecuenciaSnapshot = 20`, `MaxEntradasPorSegundo = 35`, `TimeoutEntrada = 0.30`): `EntradaPvP` envía `(seq, dx, dz)` y el servidor valida monotonía de secuencia, magnitud, finitud y tasa, devolviendo `st`, `vx`, `vz` y `seq` confirmado en `SnapshotPvP`.
+  - `PrediccionLocal.luau`: buffer de comandos no confirmados, reconciliación contra el servidor con re-simulación y amortiguación exponencial de correcciones (`SuavizadoErrorVisual = 18`, snap solo `> 14` studs).
+  - `InterpoladorRemoto.luau`: buffer temporal por jugador remoto con interpolación cúbica de **Hermite** (`RetrasoInterpolacion = 0.11 s`), extrapolación lineal acotada (`MaxExtrapolacion = 0.15 s`) y reinicio automático del buffer al detectar reaparición.
+- **Paquete de arte real generado y publicado en Roblox (`assets/`, `tools/generate_assets.ps1`, `Assets.PvP`):**
+  - Generados 20 sprites y texturas PNG RGBA (`assets/bacteria/*`, `assets/map/*`, `assets/effects/*`, `assets/ui/icons/*`) y publicados directamente en Roblox Asset Server con `rbxassetid://` reales verificados en `assets/MANIFEST.json`, `assets/SUBIDA_CREATOR_HUB.md` y `src/shared/Assets.luau`.
+- **Anatomía bacteriana animada, VFX con pooling y cámara Spring (`RenderizadorPvP.luau`, `EfectosVisualesPvP.luau`, `CamaraPvP.luau`):**
+  - Bacterias multicapa con doble membrana y cilios, citoplasma oscuro con gradiente, nucleoide violeta enrollado con inercia, 7 ribosomas en deriva, 3 flagelos dinámicos sinusoidales (`Beam`), estela orgánica (`Trail`), deformación hidrodinámica y estados visuales (daño, protección, buff ATP con nodos orbitando, hilos de biopelícula, pulso tóxico, lisis celular al morir y génesis al reaparecer).
+  - Proyectiles con núcleo brillante, halo `ProjectileGlow`, `Trail` direccional y estallido de impacto desde el pool `EfectosVisualesPvP` (`BacteriasVfxLocal`).
+  - `CamaraPvP.luau`: resorte críticamente amortiguado analítico para posición (`OmegaPosicion = 7.8`), zoom (`OmegaZoom = 4.4`, `340 ↔ 95` studs) y anticipación por velocidad (`FactorAnticipacion = 0.34`, `MaxAnticipacion = 6.5`, `ZonaMuerta = 0.32`).
+- **Modernización visual del mapa, perfiles de calidad y panel `[F3]` (`MundoArena.luau`, `Generador*.luau`, `InterfazPvP.luau`, `PanelDiagnosticoPvP.luau`):**
+  - Iluminación de campo oscuro microscópico (`ClockTime = 0`, `EnvironmentSpecularScale = 0`, `ColoniaColor` + `ColoniaBloom`), placa de agar texturizada (`agar_base.png` + `agar_noise.png`), biopelícula con textura celular y redes `Beam`, depósitos tóxicos celulares con burbujeo, reservorios y `NucleoATP` multicapa con 4 nodos orbitando (`302` piezas estáticas no colisionables).
+  - Selector de calidad `Bajo / Medio / Alto` con tecla `[G]` o botón del HUD, iconos PNG publicados en la leyenda y panel de telemetría `[F3]` (`FPS`, `Hz`, edad de snapshot, ping estimado, secuencias local/confirmada, error de predicción, velocidad y VFX activos).
+
 ## 2026-12-14 — Rediseño bioluminiscente del mapa y mecánicas ambientales autoritativas (`feature/pvp-authoritative-core`)
 
 - **Rediseño visual (`GeneradorSuperficie.luau`, `GeneradorObjetivos.luau`, `GeneradorColonias.luau`, `GeneradorDecoracion.luau`):**

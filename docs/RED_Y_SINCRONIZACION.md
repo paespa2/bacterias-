@@ -6,22 +6,23 @@ Todos los eventos viven en `ReplicatedStorage.BacteriasRemotos` y son creados un
 
 | Remoto | Dirección | Frecuencia | Uso |
 |---|---|---|---|
-| `EntradaPvP` | Cliente → Servidor | ≤ `15 Hz` | Envío de vector de dirección `(dx, dz)` normalizado |
-| `SnapshotPvP` | Servidor → Todos | `12 Hz` | Estado autoritativo de jugadores, proyectiles y objetivos del mapa |
+| `EntradaPvP` | Cliente → Servidor | `20 Hz` (tope `35/s`) | Envío de paquete secuenciado `(seq, dx, dz)` normalizado |
+| `SnapshotPvP` | Servidor → Todos | `20 Hz` | Estado autoritativo (`st`, jugadores con `vx, vz, seq`, proyectiles y mapa) |
 | `EstadoPvP` | Servidor → Cliente(s) | Por evento | Cambios de fase (`Waiting`/`Countdown`/`Running`/`Finished`), ganador y tabla final |
 | `ComprarMejora`, `ComprarCepa`, `ElegirCepa` | Cliente → Servidor | Bajo demanda | Compras y selección permanente en `DatosJugador.luau` |
 | `RunIniciada`, `RunTerminada` | Cliente → Servidor | Deshabilitados | Stubs legados sin concesión de ADN |
 
 ---
 
-## 2. Contrato de `EntradaPvP` (Cliente → Servidor)
+## 2. Contrato de `EntradaPvP` (Cliente → Servidor @ 20 Hz)
 
 ```lua
-entradaRemoto:FireServer(dx: number, dz: number)
+entradaRemoto:FireServer(seq: number, dx: number, dz: number)
 ```
 
-- El cliente (`EntradaPvP.luau`) restringe el envío a un intervalo mínimo de `1/15 s` (`PvPConfig.IntervaloEntradaMin`) y omite envíos repetidos de `(0, 0)` cuando la bacteria ya está quieta.
-- Nunca se envían coordenadas `(x, z)`, velocidades, objetivos ni daño.
+- El cliente (`EntradaPvP.luau`) muestrea la intención de movimiento a paso fijo de `20 Hz` (`1/20 s = 50 ms`), incrementa `seq` (`1, 2, 3...`), registra el comando en `PrediccionLocal` y lo envía al servidor (omitiendo reposos repetidos una vez que la bacteria ya frenó por completo).
+- El servidor valida que `seq` sea entero positivo y estrictamente mayor que `ultimaSeq`, rechazando paquetes duplicados, desordenados, con `NaN`/`Inf`, magnitudes `> 1.5` o ráfagas `> 35/s`.
+- Nunca se envían coordenadas `(x, z)`, velocidades calculadas, objetivos ni daño.
 
 ---
 
@@ -50,13 +51,14 @@ entradaRemoto:FireServer(dx: number, dz: number)
 
 ---
 
-## 4. Contrato de `SnapshotPvP` (Servidor → Clientes @ 12 Hz)
+## 4. Contrato de `SnapshotPvP` (Servidor → Clientes @ 20 Hz)
 
-Los valores numéricos flotantes se redondean a 2 decimales en `SimulacionPvP.construirSnapshot` y las claves son cortas para minimizar el ancho de banda. **No se transmite geometría estática del mapa.**
+Los valores numéricos flotantes se redondean a 2 decimales (`st` a 3 decimales = `1 ms`) en `SimulacionPvP.construirSnapshot` (~`383 bytes` en JSON, `~7.5 KB/s` a `20 Hz`). **No se transmite geometría estática del mapa.**
 
 ```lua
 {
-	t = number, -- segundos restantes de la ronda (entero)
+	t = number,  -- segundos restantes de la ronda (entero)
+	st = number, -- reloj de simulación del servidor en segundos (precisión 1 ms)
 	j = {
 		{
 			id = number,    -- UserId
@@ -64,6 +66,9 @@ Los valores numéricos flotantes se redondean a 2 decimales en `SimulacionPvP.co
 			c = number,     -- índice de color (1..4)
 			x = number,     -- posición autoritativa X
 			z = number,     -- posición autoritativa Z
+			vx = number,    -- velocidad autoritativa X
+			vz = number,    -- velocidad autoritativa Z
+			seq = number,   -- última secuencia de EntradaPvP procesada por el servidor
 			v = number,     -- vida actual (ceil)
 			vm = number,    -- vida máxima (100)
 			k = number,     -- eliminaciones
@@ -99,8 +104,14 @@ Los valores numéricos flotantes se redondean a 2 decimales en `SimulacionPvP.co
 
 ---
 
-## 5. Suavizado en el cliente
+## 5. Predicción local, reconciliación e interpolación Hermite
 
-- **Jugadores remotos (`RenderizadorPvP.luau`):** interpolación exponencial `1 - math.exp(-16 * dt)` hacia `(objX, objZ)`, con salto directo si el desplazamiento supera `18` studs (reaparición).
-- **Jugador local:** predicción visual ligera (`velMov * dt`, respetando `-20%` si `enBiopelicula`) corregida suavemente hacia la posición autoritativa (`math.min(1, dt * 12)`), con salto directo si el error supera `12` studs. La predicción es puramente visual y nunca altera el combate.
-- **Proyectiles:** extrapolación lineal acotada a `0.12 s` usando `(vx, vz)` entre snapshots consecutivos.
+- **Jugador local (`PrediccionLocal.luau` + `CinematicaPvP.luau`):**
+  1. Al generar cada entrada `seq` a `20 Hz`, el cliente integra localmente `CinematicaPvP.integrarPaso` (incluyendo biopelícula `-20%` y deslizamiento tangencial en `R = 188.4`) y guarda `{ seq, dx, dz, dt }` en una cola pendiente.
+  2. Al recibir `SnapshotPvP`, descarta las entradas con `cmd.seq <= snap.seq`, parte del estado autoritativo `(x, z, vx, vz)` y **re-simula las entradas pendientes**.
+  3. Cualquier diferencia residual respecto a la posición visual previa se absorbe en un offset visual amortiguado exponencialmente (`exp(-18 * dt)`), haciendo un salto limpio únicamente si el error supera `UmbralSnapReconciliacion = 14` studs (reapariciones).
+- **Jugadores remotos (`InterpoladorRemoto.luau`):**
+  - Almacena un buffer cronológico de snapshots `(st, x, z, vx, vz, vivo)` por `UserId` y renderiza en `t_render = relojServidorEstimado - 0.11 s` (`RetrasoInterpolacion = 110 ms`).
+  - Entre dos muestras consecutivas `(S0, S1)` aplica **interpolación cúbica de Hermite** empleando las velocidades autoritativas `(vx, vz)` escaladas por `h = S1.st - S0.st`.
+  - Si un paquete se retrasa, extrapola linealmente durante un máximo de `MaxExtrapolacion = 0.15 s` (`150 ms`) y luego mantiene posición (`Hold`) sin derivar indefinidamente. Al detectar reaparición (`!vivo → vivo` o salto `> 22` studs), limpia el buffer para no cruzar el mapa.
+- **Proyectiles (`RenderizadorPvP.luau`):** avance suave por frame empleando `(vx, vz)` autoritativos acotado entre snapshots de `20 Hz`, con estela direccional `Trail` y efecto de impacto al desaparecer sobre un objetivo.
