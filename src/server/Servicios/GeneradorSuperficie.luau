@@ -137,6 +137,7 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 	)
 	local texBase = Assets.resolver(Assets.PvP.Mapa.AgarBase)
 	local texNoise = Assets.resolver(Assets.PvP.Mapa.AgarNoise)
+	local texMicro = Assets.resolver(Assets.PvP.Mapa.AgarMicrostructures)
 	if texBase then
 		local t1 = Instance.new("Texture")
 		t1.Name = "AgarTexturaBase"
@@ -156,6 +157,16 @@ local function construirBaseYSuperficie(carpetas: CarpetasArena)
 		t2.StudsPerTileV = 34
 		t2.Transparency = 0.55
 		t2.Parent = placaAgar
+	end
+	if texMicro then
+		local t3 = Instance.new("Texture")
+		t3.Name = "AgarMicroestructuras"
+		t3.Face = Enum.NormalId.Right
+		t3.Texture = texMicro
+		t3.StudsPerTileU = 58
+		t3.StudsPerTileV = 58
+		t3.Transparency = 0.42
+		t3.Parent = placaAgar
 	end
 
 	-- Capa sutil de profundidad orgánica sin reflejo especular

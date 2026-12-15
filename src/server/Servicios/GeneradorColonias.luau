@@ -9,7 +9,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PvPConfig = require(ReplicatedStorage:WaitForChild("Bacterias"):WaitForChild("PvPConfig"))
+local carpetaShared = ReplicatedStorage:WaitForChild("Bacterias")
+local Assets = require(carpetaShared:WaitForChild("Assets"))
+local PvPConfig = require(carpetaShared:WaitForChild("PvPConfig"))
 
 local GeneradorColonias = {}
 
@@ -299,12 +301,105 @@ local function construirColoniaBacteriana(carpeta: Folder, rng: Random)
 	end
 end
 
+local function crearCalcomaniaColonia(
+	carpeta: Folder,
+	nombre: string,
+	x: number,
+	z: number,
+	tamano: number,
+	assetId: string?,
+	rotDeg: number,
+	transp: number
+)
+	local tex = Assets.resolver(assetId)
+	if not tex or estaCercaDeSpawnONucleo(x, z) then
+		return
+	end
+	local p = crearParte(
+		carpeta,
+		nombre,
+		Enum.PartType.Block,
+		Vector3.new(tamano, 0.08, tamano),
+		CFrame.new(x, 0.14, z),
+		Color3.fromRGB(255, 255, 255),
+		Enum.Material.SmoothPlastic,
+		1
+	)
+	local sg = Instance.new("SurfaceGui")
+	sg.Name = "ColoniaGui"
+	sg.Face = Enum.NormalId.Top
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	sg.CanvasSize = Vector2.new(256, 256)
+	sg.LightInfluence = 0
+	sg.Parent = p
+
+	local img = Instance.new("ImageLabel")
+	img.Name = "Img"
+	img.Size = UDim2.fromScale(1, 1)
+	img.Position = UDim2.fromScale(0.5, 0.5)
+	img.AnchorPoint = Vector2.new(0.5, 0.5)
+	img.Rotation = rotDeg
+	img.BackgroundTransparency = 1
+	img.Image = tex
+	img.ImageTransparency = transp
+	img.Parent = sg
+end
+
+local function construirSpritesColonias(carpeta: Folder)
+	local col = Assets.PvP.Colonias
+	local muestras = {
+		{ n = "SpriteVesiculas_1", x = 122, z = -112, s = 26, id = col.Vesicles, r = 18, t = 0.18 },
+		{ n = "SpriteVesiculas_2", x = 152, z = -66, s = 22, id = col.Vesicles, r = 135, t = 0.22 },
+		{
+			n = "SpriteBiofilm_1",
+			x = -118,
+			z = -124,
+			s = 38,
+			id = col.BiofilmPatch,
+			r = 24,
+			t = 0.22,
+		},
+		{
+			n = "SpriteBiofilm_2",
+			x = -148,
+			z = -54,
+			s = 32,
+			id = col.BiofilmPatch,
+			r = 190,
+			t = 0.25,
+		},
+		{ n = "SpriteCocos_1", x = -118, z = 82, s = 30, id = col.CocciCluster, r = 32, t = 0.16 },
+		{
+			n = "SpriteBacilos_1",
+			x = -138,
+			z = 44,
+			s = 30,
+			id = col.BacillusCluster,
+			r = -22,
+			t = 0.16,
+		},
+		{
+			n = "SpriteEspirilos_1",
+			x = -84,
+			z = 132,
+			s = 28,
+			id = col.SpirillumCluster,
+			r = 64,
+			t = 0.18,
+		},
+	}
+	for _, m in ipairs(muestras) do
+		crearCalcomaniaColonia(carpeta, m.n, m.x, m.z, m.s, m.id, m.r, m.t)
+	end
+end
+
 function GeneradorColonias.construir(carpetaColonias: Folder)
 	local rng = Random.new(202612147)
 	construirJardinNutrientes(carpetaColonias, rng)
 	construirBosqueBiopelicula(carpetaColonias, rng)
 	construirSectorToxico(carpetaColonias, rng)
 	construirColoniaBacteriana(carpetaColonias, rng)
+	construirSpritesColonias(carpetaColonias)
 end
 
 return GeneradorColonias

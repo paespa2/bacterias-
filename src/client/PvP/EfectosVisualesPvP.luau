@@ -217,6 +217,8 @@ function EfectosVisualesPvP.crear()
 	local texCollect = texturaO(fx.CollectionBurst, FALLBACK_SPARK)
 	local texDissolve = texturaO(fx.CellDissolve, FALLBACK_SPARK)
 	local texGlow = texturaO(fx.ProjectileGlow, FALLBACK_SPARK)
+	local texHeal = texturaO(fx.HealingParticles, texGlow)
+	local texToxic = texturaO(fx.ToxicParticles, FALLBACK_SPARK)
 
 	local api = {}
 
@@ -270,7 +272,7 @@ function EfectosVisualesPvP.crear()
 	function api.emitirCuracion(x: number, z: number)
 		local col = Color3.fromRGB(130, 255, 145)
 		lanzarOnda(x, 2.05, z, 3.0, 10.5, col, 0.38, texCollect, 75)
-		emitirParticulas(x, 2.1, z, 12, col, 4, 13, 0.25, 0.48, 0.58, texGlow)
+		emitirParticulas(x, 2.1, z, 12, col, 4, 13, 0.25, 0.48, 0.58, texHeal)
 	end
 
 	function api.emitirCapturaNucleo(x: number, z: number, destX: number?, destZ: number?)
@@ -313,7 +315,7 @@ function EfectosVisualesPvP.crear()
 			0.25,
 			0.45,
 			0.42,
-			FALLBACK_SPARK
+			texToxic
 		)
 	end
 

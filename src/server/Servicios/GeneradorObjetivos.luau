@@ -72,6 +72,10 @@ local function aplicarCapaTexturaPlana(
 	img.ImageColor3 = color
 	img.ImageTransparency = transp
 	img.Parent = gui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = img
 end
 
 local function construirNucleoATP(carpeta: Folder)

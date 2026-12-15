@@ -38,7 +38,7 @@ local TAM_CUADRO = Assets.PvP.Animacion.TamanoCuadro or 256
 local NUM_CUADROS = Assets.PvP.Animacion.Cuadros or 4
 local FPS_IDLE = Assets.PvP.Animacion.FPSIdle or 6
 local FPS_MOVE = Assets.PvP.Animacion.FPSMove or 12
-local ROTACION_BASE_SPRITE = 0
+local ROTACION_BASE_SPRITE = 90
 
 local COLOR_ESCUDO = Color3.fromRGB(120, 232, 255)
 local COLOR_BUFF_ATP = Color3.fromRGB(255, 220, 85)
@@ -196,7 +196,8 @@ local function crearOrganismoVisual(
 	colorBase: Color3
 ): VisualBacteria
 	local texDano = Assets.resolver(Assets.PvP.Bacteria.Damage)
-	local texRing = Assets.resolver(Assets.PvP.Efectos.EnergyRing)
+	local texRing = Assets.resolver(Assets.PvP.Efectos.MembraneShield)
+		or Assets.resolver(Assets.PvP.Efectos.EnergyRing)
 	local texGlow = Assets.resolver(Assets.PvP.Efectos.ProjectileGlow)
 
 	-- El lienzo 512x512 incluye los 3 flagelos detrás de la célula; x5.8 ajusta el cuerpo celular al radio real

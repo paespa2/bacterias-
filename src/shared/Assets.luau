@@ -8,35 +8,51 @@
 
 local Assets = {}
 
--- Paquete moderno PvP (generado desde tools/generate_assets.ps1)
+-- Paquete moderno PvP (34 PNG publicados en Roblox, ver assets/MANIFEST.json)
 Assets.PvP = {
 	Bacteria = {
-		PlayerIdle = "rbxassetid://129136547590782", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
-		PlayerMove = "rbxassetid://107239859150090", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
-		Membrane = "rbxassetid://94743532135825",
-		Nucleoid = "rbxassetid://107467151709204",
-		Flagella = "rbxassetid://77411612382095",
-		Damage = "rbxassetid://80353051101775",
+		PlayerIdle = "rbxassetid://130010210381704", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
+		PlayerMove = "rbxassetid://80987106399744", -- PNG fuente 2048x512; Roblox CDN sirve 1024x256 (4 cuadros de 256x256)
+		Membrane = "rbxassetid://109065399248478",
+		Nucleoid = "rbxassetid://102734036853981",
+		Flagella = "rbxassetid://94802867190388",
+		Damage = "rbxassetid://90869790622916",
+		Cocci = "rbxassetid://125813409798283",
+		Bacillus = "rbxassetid://128392366381224",
+		Spirillum = "rbxassetid://120111517924720",
+	},
+	Colonias = {
+		CocciCluster = "rbxassetid://70504749646527",
+		BacillusCluster = "rbxassetid://106244576504284",
+		SpirillumCluster = "rbxassetid://118926964590083",
+		Vesicles = "rbxassetid://100793313754895",
+		BiofilmPatch = "rbxassetid://97539692944804",
 	},
 	Mapa = {
-		AgarBase = "rbxassetid://121629866382588",
-		AgarNoise = "rbxassetid://125451731908278",
-		Biofilm = "rbxassetid://78875933059470",
-		Toxic = "rbxassetid://119380819533191",
-		Nutrient = "rbxassetid://116208305691109",
+		AgarBase = "rbxassetid://87437302219372",
+		AgarNoise = "rbxassetid://138468064951980",
+		AgarMicrostructures = "rbxassetid://135270358460289",
+		Biofilm = "rbxassetid://77524523214187",
+		Toxic = "rbxassetid://107531242835826",
+		Nutrient = "rbxassetid://137048482874651",
 	},
 	Efectos = {
-		ProjectileGlow = "rbxassetid://96589089604898",
-		ImpactBurst = "rbxassetid://76424026354185",
-		CollectionBurst = "rbxassetid://98899620103158",
-		EnergyRing = "rbxassetid://118516357717863",
-		CellDissolve = "rbxassetid://78402275440495",
+		ProjectileGlow = "rbxassetid://131938288308951",
+		ImpactBurst = "rbxassetid://74667873141990",
+		CollectionBurst = "rbxassetid://96660807690815",
+		EnergyRing = "rbxassetid://98026318822133",
+		CellDissolve = "rbxassetid://100325586595747",
+		HealingParticles = "rbxassetid://82563093186930",
+		ToxicParticles = "rbxassetid://92689557167550",
+		MembraneShield = "rbxassetid://131773747770123",
 	},
 	IconosUI = {
-		ATP = "rbxassetid://81453062916558",
-		Nutrient = "rbxassetid://82860753253090",
-		Biofilm = "rbxassetid://128492838383067",
-		Toxic = "rbxassetid://85354161318757",
+		ATP = "rbxassetid://134668494475173",
+		Nutrient = "rbxassetid://120076851401158",
+		Biofilm = "rbxassetid://101313040850657",
+		Toxic = "rbxassetid://74780676667718",
+		Health = "rbxassetid://101414250895896",
+		Elimination = "rbxassetid://94560294606050",
 	},
 	Animacion = {
 		Cuadros = 4,
