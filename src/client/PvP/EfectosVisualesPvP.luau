@@ -273,11 +273,27 @@ function EfectosVisualesPvP.crear()
 		emitirParticulas(x, 2.1, z, 12, col, 4, 13, 0.25, 0.48, 0.58, texGlow)
 	end
 
-	function api.emitirCapturaNucleo(x: number, z: number)
+	function api.emitirCapturaNucleo(x: number, z: number, destX: number?, destZ: number?)
 		local col = Color3.fromRGB(255, 225, 95)
 		lanzarOnda(x, 2.0, z, 5.0, 32.0, col, 0.55, texEnergy, 0)
 		lanzarOnda(x, 2.05, z, 4.5, 22.0, Color3.fromRGB(255, 245, 180), 0.42, texCollect, 90)
 		emitirParticulas(x, 2.4, z, 24, col, 12, 30, 0.32, 0.65, 0.85, texGlow)
+		if destX and destZ then
+			lanzarOnda(destX, 2.25, destZ, 3.0, 12.0, col, 0.42, texEnergy, 0)
+			emitirParticulas(
+				(x + destX) * 0.5,
+				2.35,
+				(z + destZ) * 0.5,
+				10,
+				Color3.fromRGB(255, 240, 140),
+				8,
+				18,
+				0.22,
+				0.42,
+				0.65,
+				texGlow
+			)
+		end
 	end
 
 	function api.emitirActivacionBuff(x: number, z: number)

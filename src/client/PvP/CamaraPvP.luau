@@ -86,7 +86,7 @@ function CamaraPvP.crear()
 				ultimoFocoZ += dFocoZ * exceso
 			end
 
-			-- Anticipación suavizada según vector de velocidad actual
+			-- Anticipación suavizada que amortigua cambios bruscos en 4 direcciones
 			local antObjX = velX * cfg.FactorAnticipacion
 			local antObjZ = velZ * cfg.FactorAnticipacion
 			local antMag = math.sqrt(antObjX * antObjX + antObjZ * antObjZ)
@@ -95,7 +95,9 @@ function CamaraPvP.crear()
 				antObjX *= esc
 				antObjZ *= esc
 			end
-			local mezclaLook = 1 - math.exp(-cfg.OmegaAnticipacion * dtSeguro)
+			local inverso = (antObjX * lookX + antObjZ * lookZ) < -0.5
+			local omegaAnt = if inverso then cfg.OmegaAnticipacion * 1.45 else cfg.OmegaAnticipacion
+			local mezclaLook = 1 - math.exp(-omegaAnt * dtSeguro)
 			lookX += (antObjX - lookX) * mezclaLook
 			lookZ += (antObjZ - lookZ) * mezclaLook
 
@@ -136,8 +138,9 @@ function CamaraPvP.crear()
 		if camara then
 			camara.CameraType = Enum.CameraType.Scriptable
 			camara.FieldOfView = 70
+			-- Desplazamiento 0.02 studs evita singularidad Cross(Y,-Y) en BillboardGui cenital
 			camara.CFrame = CFrame.lookAt(
-				Vector3.new(camX, camY, camZ),
+				Vector3.new(camX, camY, camZ + 0.02),
 				Vector3.new(camX, 0, camZ),
 				Vector3.new(0, 0, -1)
 			)

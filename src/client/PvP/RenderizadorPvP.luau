@@ -1,14 +1,18 @@
 --[[
 	RenderizadorPvP.luau
 	Motor visual del cliente para bacterias, proyectiles, cámara Spring y efectos:
-	- Predicción local + reconciliación exacta para la bacteria propia (PrediccionLocal).
-	- Buffer temporal con spline cúbico de Hermite para rivales remotos (InterpoladorRemoto).
-	- Anatomía orgánica multicapa (doble membrana, citoplasma, nucleoide con inercia,
-	  ribosomas, 3 flagelos Beam dinámicos, estela Trail y deformación hidrodinámica).
-	- Estados visuales especiales: daño, protección, buff ATP, biopelícula, toxina, muerte y respawn.
-	- Proyectiles modernos con núcleo luminoso, halo, Trail e impacto con partículas.
+	- Predicción local + reconciliación (PrediccionLocal) y buffer remoto sincronizado
+	  con `Workspace:GetServerTimeNow()` (InterpoladorRemoto).
+	- Precarga real de los 20 assets publicados (`ContentProvider:PreloadAsync`).
+	- Reproductor de spritesheets `PlayerIdle` (6 FPS) y `PlayerMove` (12 FPS) de 4 cuadros
+	  sin duplicar anatomía ni crear objetos por cuadro, con tinte cromático por jugador.
+	- Máquina de 10 estados visuales: Idle, Moving, Turning, Damaged, Toxic, Biofilm,
+	  Protected, ATPBoost, Dying y Respawning.
+	- Proyectiles modernos con núcleo luminoso, halo, Trail y estallido de impacto.
 ]]
 
+local ContentProvider = game:GetService("ContentProvider")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -30,26 +34,24 @@ local RenderizadorPvP = {}
 
 local Y_BACTERIA = 1.75
 local Y_PROYECTIL = 1.95
+local TAM_CUADRO = Assets.PvP.Animacion.TamanoCuadro or 256
+local NUM_CUADROS = Assets.PvP.Animacion.Cuadros or 4
+local FPS_IDLE = Assets.PvP.Animacion.FPSIdle or 6
+local FPS_MOVE = Assets.PvP.Animacion.FPSMove or 12
+local ROTACION_BASE_SPRITE = 0
+
 local COLOR_ESCUDO = Color3.fromRGB(120, 232, 255)
 local COLOR_BUFF_ATP = Color3.fromRGB(255, 220, 85)
 local COLOR_BIO_LENTO = Color3.fromRGB(58, 215, 195)
 local COLOR_TOXINA = Color3.fromRGB(235, 65, 130)
 local COLOR_GOLPE = Color3.fromRGB(255, 245, 245)
 
-type InfoRibosoma = {
-	frame: Frame,
-	angBase: number,
-	radio: number,
-	vel: number,
-}
-
-type InfoFlagelo = {
-	beam: Beam,
-	a0: Attachment,
-	a1: Attachment,
-	largo: number,
-	desfase: number,
-	baseX: number,
+type InfoPreload = {
+	listo: boolean,
+	cargados: number,
+	fallidos: number,
+	total: number,
+	ms: number,
 }
 
 type VisualBacteria = {
@@ -58,16 +60,13 @@ type VisualBacteria = {
 	colorBase: Color3,
 	portador: Part,
 	anatomiaGui: SurfaceGui,
-	membranaImg: ImageLabel,
-	citoplasmaFrame: Frame,
-	nucleoideWrap: Frame,
+	spriteImg: ImageLabel,
+	respaldoCuerpo: Frame,
 	danoImg: ImageLabel,
 	escudoFrame: Frame,
 	auraEstadoFrame: Frame,
 	atpOrbits: { Frame },
 	bioFilamentos: { Frame },
-	ribosomas: { InfoRibosoma },
-	flagelos: { InfoFlagelo },
 	estela: Trail,
 	etiqueta: BillboardGui,
 	lblNombre: TextLabel,
@@ -78,11 +77,13 @@ type VisualBacteria = {
 	vz: number,
 	headingX: number,
 	headingZ: number,
-	nucOffX: number,
-	nucOffZ: number,
-	ultVx: number,
-	ultVz: number,
+	velGiroSuave: number,
+	animAcum: number,
+	cuadroActual: number,
+	enMoveSheet: boolean,
+	estadoVisual: string,
 	escalaSpawn: number,
+	muerteHasta: number,
 	vida: number,
 	vidaMax: number,
 	vivo: boolean,
@@ -102,6 +103,66 @@ type VisualProyectil = {
 	haloImg: ImageLabel,
 	nucleoImg: ImageLabel,
 }
+
+local estadoPreloadGlobal: InfoPreload = {
+	listo = false,
+	cargados = 0,
+	fallidos = 0,
+	total = 0,
+	ms = 0,
+}
+
+local preloadIniciado = false
+local texIdleCache = Assets.resolver(Assets.PvP.Bacteria.PlayerIdle)
+local texMoveCache = Assets.resolver(Assets.PvP.Bacteria.PlayerMove)
+local texMembranaRespaldo = Assets.resolver(Assets.PvP.Bacteria.Membrane)
+
+local function asegurarPrecargaAssets()
+	if preloadIniciado then
+		return
+	end
+	preloadIniciado = true
+
+	task.spawn(function()
+		local t0 = os.clock()
+		local instancias = {}
+		local mapaIds: { [string]: boolean } = {}
+		for cat, tbl in pairs(Assets.PvP) do
+			if type(tbl) == "table" and cat ~= "Animacion" then
+				for _, id in pairs(tbl) do
+					if type(id) == "string" and id ~= "" and not mapaIds[id] then
+						mapaIds[id] = true
+						local img = Instance.new("ImageLabel")
+						img.Image = id
+						table.insert(instancias, img)
+					end
+				end
+			end
+		end
+
+		estadoPreloadGlobal.total = #instancias
+		local cargados = 0
+		local fallidos = 0
+		pcall(function()
+			ContentProvider:PreloadAsync(instancias, function(_, status)
+				if status == Enum.AssetFetchStatus.Success then
+					cargados += 1
+				else
+					fallidos += 1
+				end
+			end)
+		end)
+
+		for _, inst in ipairs(instancias) do
+			inst:Destroy()
+		end
+
+		estadoPreloadGlobal.cargados = cargados
+		estadoPreloadGlobal.fallidos = fallidos
+		estadoPreloadGlobal.ms = (os.clock() - t0) * 1000
+		estadoPreloadGlobal.listo = (fallidos == 0 and cargados > 0)
+	end)
+end
 
 local function crearMarcoCircular(
 	padre: Instance,
@@ -134,13 +195,12 @@ local function crearOrganismoVisual(
 	nombre: string,
 	colorBase: Color3
 ): VisualBacteria
-	local texMembrana = Assets.resolver(Assets.PvP.Bacteria.Membrane)
-	local texNucleoide = Assets.resolver(Assets.PvP.Bacteria.Nucleoid)
 	local texDano = Assets.resolver(Assets.PvP.Bacteria.Damage)
 	local texRing = Assets.resolver(Assets.PvP.Efectos.EnergyRing)
 	local texGlow = Assets.resolver(Assets.PvP.Efectos.ProjectileGlow)
 
-	local diamBase = PvPConfig.RadioBacteria * 3.1 -- incluye margen visual de cilios y halo
+	-- El lienzo 512x512 incluye los 3 flagelos detrás de la célula; x5.8 ajusta el cuerpo celular al radio real
+	local diamBase = PvPConfig.RadioBacteria * 5.8
 	local portador = Instance.new("Part")
 	portador.Name = "Bacteria_" .. tostring(uid)
 	portador.Shape = Enum.PartType.Block
@@ -153,7 +213,6 @@ local function crearOrganismoVisual(
 	portador.Transparency = 1
 	portador.Parent = carpeta
 
-	-- Superficie orgánica de alta resolución
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "AnatomiaGui"
 	gui.Face = Enum.NormalId.Top
@@ -163,8 +222,8 @@ local function crearOrganismoVisual(
 	gui.LightInfluence = 0
 	gui.Parent = portador
 
-	-- Aura de estado (ATP dorado / Biopelícula turquesa / Toxina magenta)
-	local auraEstadoFrame = crearMarcoCircular(gui, "AuraEstado", 0.96, COLOR_BUFF_ATP, 1, 1)
+	-- Aura de estado (ATP dorado / Biopelícula turquesa / Toxina magenta) centrada sobre la célula
+	local auraEstadoFrame = crearMarcoCircular(gui, "AuraEstado", 0.78, COLOR_BUFF_ATP, 1, 1)
 	local auraStroke = Instance.new("UIStroke")
 	auraStroke.Thickness = 5
 	auraStroke.Color = COLOR_BUFF_ATP
@@ -172,9 +231,9 @@ local function crearOrganismoVisual(
 	auraStroke.Parent = auraEstadoFrame
 
 	-- Escudo de protección post-reaparición
-	local escudoFrame = crearMarcoCircular(gui, "Escudo", 0.90, COLOR_ESCUDO, 1, 2)
+	local escudoFrame = crearMarcoCircular(gui, "Escudo", 0.72, COLOR_ESCUDO, 1, 2)
 	local escStroke = Instance.new("UIStroke")
-	escStroke.Thickness = 4.5
+	escStroke.Thickness = 4
 	escStroke.Color = COLOR_ESCUDO
 	escStroke.Transparency = 1
 	escStroke.Parent = escudoFrame
@@ -190,54 +249,49 @@ local function crearOrganismoVisual(
 		escImg.Parent = escudoFrame
 	end
 
-	-- Membrana exterior + cilios (sprite tintable o respaldo doble-pared)
-	local membranaImg = Instance.new("ImageLabel")
-	membranaImg.Name = "Membrana"
-	membranaImg.Size = UDim2.fromScale(0.86, 0.86)
-	membranaImg.Position = UDim2.fromScale(0.5, 0.5)
-	membranaImg.AnchorPoint = Vector2.new(0.5, 0.5)
-	membranaImg.BackgroundTransparency = 1
-	membranaImg.ZIndex = 3
-	membranaImg.Parent = gui
+	-- Spritesheet animado principal (Idle / Move, 4 cuadros 512x512 sin anatomía duplicada)
+	local tieneSheets = (texIdleCache ~= nil and texMoveCache ~= nil)
+	local spriteImg = Instance.new("ImageLabel")
+	spriteImg.Name = "SpriteBacteria"
+	spriteImg.Size = UDim2.fromScale(1.0, 1.0)
+	spriteImg.Position = UDim2.fromScale(0.5, 0.5)
+	spriteImg.AnchorPoint = Vector2.new(0.5, 0.5)
+	spriteImg.Rotation = ROTACION_BASE_SPRITE
+	spriteImg.BackgroundTransparency = 1
+	spriteImg.ScaleType = Enum.ScaleType.Stretch
+	spriteImg.Image = texIdleCache or texMembranaRespaldo or ""
+	spriteImg.ImageRectSize = if tieneSheets
+		then Vector2.new(TAM_CUADRO, TAM_CUADRO)
+		else Vector2.zero
+	spriteImg.ImageRectOffset = Vector2.zero
+	spriteImg.ImageColor3 = colorBase:Lerp(Color3.new(1, 1, 1), 0.14)
+	spriteImg.ImageTransparency = if tieneSheets or texMembranaRespaldo then 0.02 else 1
+	spriteImg.ZIndex = 3
+	spriteImg.Parent = gui
 
-	local citoplasmaFrame = crearMarcoCircular(
+	-- Respaldo vectorial minimalista (solo visible si el asset no cargó)
+	local respaldoCuerpo = crearMarcoCircular(
 		gui,
-		"Citoplasma",
-		0.66,
-		colorBase:Lerp(Color3.fromRGB(10, 22, 34), 0.58),
-		0.32,
-		4
+		"RespaldoVectorial",
+		0.58,
+		colorBase:Lerp(Color3.fromRGB(14, 24, 34), 0.35),
+		if tieneSheets then 1 else 0.1,
+		3
 	)
-	local citoGrad = Instance.new("UIGradient")
-	citoGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 200, 215)),
-	})
-	citoGrad.Rotation = 135
-	citoGrad.Parent = citoplasmaFrame
+	local resStroke = Instance.new("UIStroke")
+	resStroke.Thickness = 4
+	resStroke.Color = colorBase
+	resStroke.Transparency = if tieneSheets then 1 else 0
+	resStroke.Parent = respaldoCuerpo
 
-	local memStroke = Instance.new("UIStroke")
-	memStroke.Thickness = if texMembrana then 2 else 5
-	memStroke.Color = Color3.fromRGB(225, 255, 248)
-	memStroke.Transparency = if texMembrana then 0.55 else 0.1
-	memStroke.Parent = citoplasmaFrame
-
-	if texMembrana then
-		membranaImg.Image = texMembrana
-		membranaImg.ImageColor3 = colorBase
-		membranaImg.ImageTransparency = 0.04
-	else
-		membranaImg.ImageTransparency = 1
-	end
-
-	-- Filamentos viscosos cuando está en biopelícula
+	-- Filamentos viscosos externos cuando está en biopelícula
 	local bioFilamentos: { Frame } = {}
 	for i = 1, 5 do
 		local f = Instance.new("Frame")
 		f.Name = "BioHilo_" .. tostring(i)
-		f.Size = UDim2.fromScale(0.24, 0.045)
+		f.Size = UDim2.fromScale(0.20, 0.036)
 		local ang = (i / 5) * math.pi * 2
-		f.Position = UDim2.fromScale(0.5 + math.cos(ang) * 0.33, 0.5 + math.sin(ang) * 0.33)
+		f.Position = UDim2.fromScale(0.5 + math.cos(ang) * 0.28, 0.5 + math.sin(ang) * 0.28)
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Rotation = math.deg(ang)
 		f.BackgroundColor3 = COLOR_BIO_LENTO
@@ -251,47 +305,10 @@ local function crearOrganismoVisual(
 		table.insert(bioFilamentos, f)
 	end
 
-	-- Ribosomas y gránulos celulares internos
-	local ribosomas: { InfoRibosoma } = {}
-	for i = 1, 7 do
-		local tam = if i % 2 == 0 then 0.065 else 0.045
-		local rf = crearMarcoCircular(
-			citoplasmaFrame,
-			"Ribosoma_" .. tostring(i),
-			tam,
-			if i % 3 == 0 then Color3.fromRGB(240, 255, 250) else Color3.fromRGB(160, 245, 235),
-			0.25,
-			5
-		)
-		table.insert(ribosomas, {
-			frame = rf,
-			angBase = (i / 7) * math.pi * 2,
-			radio = 0.22 + (i % 3) * 0.08,
-			vel = (if i % 2 == 0 then 1 else -1) * (0.7 + i * 0.14),
-		})
-	end
-
-	-- Nucleoide interior (cromatina enrollada que reacciona con ligera inercia)
-	local nucleoideWrap =
-		crearMarcoCircular(citoplasmaFrame, "Nucleoide", 0.64, Color3.new(1, 1, 1), 1, 6)
-	if texNucleoide then
-		local nImg = Instance.new("ImageLabel")
-		nImg.Name = "Img"
-		nImg.Size = UDim2.fromScale(1, 1)
-		nImg.BackgroundTransparency = 1
-		nImg.Image = texNucleoide
-		nImg.ImageColor3 = Color3.fromRGB(175, 115, 255)
-		nImg.Parent = nucleoideWrap
-	else
-		local nCore =
-			crearMarcoCircular(nucleoideWrap, "Core", 0.72, Color3.fromRGB(220, 200, 255), 0.15, 6)
-		nCore.Parent = nucleoideWrap
-	end
-
 	-- Overlay de daño
 	local danoImg = Instance.new("ImageLabel")
 	danoImg.Name = "DanoFlash"
-	danoImg.Size = UDim2.fromScale(0.88, 0.88)
+	danoImg.Size = UDim2.fromScale(0.72, 0.72)
 	danoImg.Position = UDim2.fromScale(0.5, 0.5)
 	danoImg.AnchorPoint = Vector2.new(0.5, 0.5)
 	danoImg.BackgroundTransparency = 1
@@ -304,7 +321,7 @@ local function crearOrganismoVisual(
 	-- 3 partículas de ATP orbitando durante el buff
 	local atpOrbits: { Frame } = {}
 	for i = 1, 3 do
-		local orb = crearMarcoCircular(gui, "OrbATP_" .. tostring(i), 0.095, COLOR_BUFF_ATP, 1, 8)
+		local orb = crearMarcoCircular(gui, "OrbATP_" .. tostring(i), 0.08, COLOR_BUFF_ATP, 1, 8)
 		if texGlow then
 			local gImg = Instance.new("ImageLabel")
 			gImg.Size = UDim2.fromScale(1.8, 1.8)
@@ -318,76 +335,28 @@ local function crearOrganismoVisual(
 		table.insert(atpOrbits, orb)
 	end
 
-	-- 3 Flagelos orgánicos dinámicos (Beam en parte posterior +Z del portador)
-	local flagelos: { InfoFlagelo } = {}
-	local configsFlagelo = {
-		{ baseX = 0, largo = 3.9, ancho0 = 0.42, desfase = 0 },
-		{ baseX = -0.68, largo = 2.65, ancho0 = 0.24, desfase = 2.0 },
-		{ baseX = 0.68, largo = 2.65, ancho0 = 0.24, desfase = -2.0 },
-	}
-	for i, cfgF in ipairs(configsFlagelo) do
-		local a0 = Instance.new("Attachment")
-		a0.Name = "FlagA0_" .. tostring(i)
-		a0.Position = Vector3.new(cfgF.baseX, 0, PvPConfig.RadioBacteria * 0.85)
-		a0.Parent = portador
-
-		local a1 = Instance.new("Attachment")
-		a1.Name = "FlagA1_" .. tostring(i)
-		a1.Position = Vector3.new(cfgF.baseX, 0, PvPConfig.RadioBacteria * 0.85 + cfgF.largo)
-		a1.Parent = portador
-
-		local beam = Instance.new("Beam")
-		beam.Name = "Flagelo_" .. tostring(i)
-		beam.Attachment0 = a0
-		beam.Attachment1 = a1
-		beam.FaceCamera = true
-		beam.Segments = 10
-		beam.Width0 = cfgF.ancho0
-		beam.Width1 = 0.04
-		beam.LightEmission = 0.65
-		beam.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, colorBase),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 255, 248)),
-		})
-		beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.08),
-			NumberSequenceKeypoint.new(0.75, 0.38),
-			NumberSequenceKeypoint.new(1, 0.92),
-		})
-		beam.Parent = portador
-
-		table.insert(flagelos, {
-			beam = beam,
-			a0 = a0,
-			a1 = a1,
-			largo = cfgF.largo,
-			desfase = cfgF.desfase,
-			baseX = cfgF.baseX,
-		})
-	end
-
 	-- Estela orgánica de desplazamiento (Trail)
 	local tA0 = Instance.new("Attachment")
 	tA0.Name = "EstelaA0"
-	tA0.Position = Vector3.new(-0.55, -0.05, 0.35)
+	tA0.Position = Vector3.new(-0.55, -0.05, 0.45)
 	tA0.Parent = portador
 
 	local tA1 = Instance.new("Attachment")
 	tA1.Name = "EstelaA1"
-	tA1.Position = Vector3.new(0.55, -0.05, 0.35)
+	tA1.Position = Vector3.new(0.55, -0.05, 0.45)
 	tA1.Parent = portador
 
 	local estela = Instance.new("Trail")
 	estela.Name = "EstelaMovimiento"
 	estela.Attachment0 = tA0
 	estela.Attachment1 = tA1
-	estela.Lifetime = 0.30
-	estela.MinLength = 0.18
+	estela.Lifetime = 0.28
+	estela.MinLength = 0.2
 	estela.FaceCamera = true
-	estela.LightEmission = 0.45
+	estela.LightEmission = 0.48
 	estela.Color = ColorSequence.new(colorBase)
 	estela.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.62),
+		NumberSequenceKeypoint.new(0, 0.55),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	estela.WidthScale = NumberSequence.new({
@@ -400,10 +369,10 @@ local function crearOrganismoVisual(
 	-- Etiqueta de jugador + barra de vida
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EtiquetaPvP"
-	bb.Size = UDim2.fromOffset(116, 30)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, 3.3, 0)
+	bb.Size = UDim2.fromOffset(118, 30)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 0.8, -5.2)
 	bb.AlwaysOnTop = true
-	bb.MaxDistance = 175
+	bb.MaxDistance = 185
 	bb.Adornee = portador
 	bb.Parent = portador
 
@@ -413,7 +382,7 @@ local function crearOrganismoVisual(
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.TextColor3 = Color3.fromRGB(240, 250, 250)
-	lbl.TextStrokeTransparency = 0.3
+	lbl.TextStrokeTransparency = 0.28
 	lbl.Text = nombre
 	lbl.Parent = bb
 
@@ -442,16 +411,13 @@ local function crearOrganismoVisual(
 		colorBase = colorBase,
 		portador = portador,
 		anatomiaGui = gui,
-		membranaImg = membranaImg,
-		citoplasmaFrame = citoplasmaFrame,
-		nucleoideWrap = nucleoideWrap,
+		spriteImg = spriteImg,
+		respaldoCuerpo = respaldoCuerpo,
 		danoImg = danoImg,
 		escudoFrame = escudoFrame,
 		auraEstadoFrame = auraEstadoFrame,
 		atpOrbits = atpOrbits,
 		bioFilamentos = bioFilamentos,
-		ribosomas = ribosomas,
-		flagelos = flagelos,
 		estela = estela,
 		etiqueta = bb,
 		lblNombre = lbl,
@@ -462,11 +428,13 @@ local function crearOrganismoVisual(
 		vz = 0,
 		headingX = 0,
 		headingZ = -1,
-		nucOffX = 0,
-		nucOffZ = 0,
-		ultVx = 0,
-		ultVz = 0,
+		velGiroSuave = 0,
+		animAcum = 0,
+		cuadroActual = 1,
+		enMoveSheet = false,
+		estadoVisual = "Idle",
 		escalaSpawn = 1,
+		muerteHasta = 0,
 		vida = PvPConfig.VidaInicial,
 		vidaMax = PvPConfig.VidaInicial,
 		vivo = true,
@@ -486,7 +454,7 @@ local function crearProyectilVisual(): VisualProyectil
 	local p = Instance.new("Part")
 	p.Name = "ProyectilFx"
 	p.Shape = Enum.PartType.Block
-	p.Size = Vector3.new(2.2, 0.28, 2.8)
+	p.Size = Vector3.new(2.3, 0.28, 3.0)
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanTouch = false
@@ -510,19 +478,19 @@ local function crearProyectilVisual(): VisualProyectil
 	halo.BackgroundTransparency = 1
 	halo.Image = texGlow or ""
 	halo.ImageColor3 = Color3.fromRGB(255, 215, 95)
-	halo.ImageTransparency = if texGlow then 0.1 else 1
+	halo.ImageTransparency = if texGlow then 0.08 else 1
 	halo.Parent = gui
 
 	local nucleo = Instance.new("ImageLabel")
 	nucleo.Name = "Nucleo"
-	nucleo.Size = UDim2.fromScale(0.42, 0.62)
+	nucleo.Size = UDim2.fromScale(0.42, 0.64)
 	nucleo.Position = UDim2.fromScale(0.5, 0.5)
 	nucleo.AnchorPoint = Vector2.new(0.5, 0.5)
 	nucleo.BackgroundColor3 = Color3.fromRGB(255, 250, 210)
 	nucleo.BackgroundTransparency = if texGlow then 1 else 0
 	nucleo.BorderSizePixel = 0
 	nucleo.Image = texGlow or ""
-	nucleo.ImageColor3 = Color3.fromRGB(255, 255, 235)
+	nucleo.ImageColor3 = Color3.fromRGB(255, 255, 238)
 	nucleo.ZIndex = 2
 	nucleo.Parent = gui
 
@@ -533,10 +501,10 @@ local function crearProyectilVisual(): VisualProyectil
 	end
 
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(-0.32, 0, 0.4)
+	a0.Position = Vector3.new(-0.32, 0, 0.42)
 	a0.Parent = p
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0.32, 0, 0.4)
+	a1.Position = Vector3.new(0.32, 0, 0.42)
 	a1.Parent = p
 
 	local estela = Instance.new("Trail")
@@ -548,7 +516,7 @@ local function crearProyectilVisual(): VisualProyectil
 	estela.LightEmission = 0.85
 	estela.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120))
 	estela.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.25),
+		NumberSequenceKeypoint.new(0, 0.22),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	estela.Parent = p
@@ -579,6 +547,8 @@ local function crearProyectilVisual(): VisualProyectil
 end
 
 function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
+	asegurarPrecargaAssets()
+
 	local existente = Workspace:FindFirstChild("BacteriasPvPLocal")
 	if existente then
 		existente:Destroy()
@@ -598,7 +568,7 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 	local proyectilesActivos: { VisualProyectil } = {}
 	local poolProyectiles: { VisualProyectil } = {}
 	local ultimoSnapshot: any = nil
-	local tiempoSnapshot = 0
+	local ultimoSnapshotTs = 0
 	local idsProyectilesVistos: { [number]: boolean } = {}
 	local proyectilesPrevios: { [number]: { x: number, z: number, ownerId: number } } = {}
 
@@ -608,6 +578,8 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 	local frecuenciaSnapshotsHz = 0
 	local calidadActual = "Alto"
 	local ultimoPingMs = 0
+	local bytesSnapPromedio = 0
+	local muestraBytesCada = 0
 
 	local function obtenerColorOwner(ownerId: number): Color3
 		local b = bacterias[ownerId]
@@ -645,6 +617,34 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 		prediccion.reiniciar(nil, nil)
 		vfx.limpiar()
 		ultimoSnapshot = nil
+		ultimoSnapshotTs = 0
+	end
+
+	local function actualizarEstadoVisual(
+		b: VisualBacteria,
+		ahora: number,
+		factorVel: number
+	): string
+		if not b.vivo then
+			return "Dying"
+		elseif b.escalaSpawn < 0.96 then
+			return "Respawning"
+		elseif ahora < b.flashHasta then
+			return "Damaged"
+		elseif b.danoToxico or b.enToxina then
+			return "Toxic"
+		elseif b.enBiopelicula then
+			return "Biofilm"
+		elseif b.protegido then
+			return "Protected"
+		elseif b.buffAtaque then
+			return "ATPBoost"
+		elseif math.abs(b.velGiroSuave) > 2.2 and factorVel > 0.25 then
+			return "Turning"
+		elseif factorVel > 0.12 then
+			return "Moving"
+		end
+		return "Idle"
 	end
 
 	local api = {}
@@ -664,7 +664,8 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 	function api.aplicarSnapshot(snapshot: any)
 		local ahora = os.clock()
 		ultimoSnapshot = snapshot
-		tiempoSnapshot = ahora
+		local tsSrv = snapshot.ts or Workspace:GetServerTimeNow()
+		ultimoSnapshotTs = tsSrv
 
 		snapshotsRecibidos += 1
 		if ahora - ventanaSnapInicio >= 1 then
@@ -673,9 +674,20 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			ventanaSnapInicio = ahora
 		end
 
-		if snapshot.st then
-			interpolador.registrarTiempoServidor(snapshot.st)
+		muestraBytesCada += 1
+		if muestraBytesCada >= 10 then
+			muestraBytesCada = 0
+			local okJson, encoded = pcall(function()
+				return HttpService:JSONEncode(snapshot)
+			end)
+			if okJson and type(encoded) == "string" then
+				bytesSnapPromedio = if bytesSnapPromedio > 0
+					then bytesSnapPromedio * 0.7 + #encoded * 0.3
+					else #encoded
+			end
 		end
+
+		interpolador.registrarTiempoServidor(tsSrv)
 
 		local presentes: { [number]: boolean } = {}
 		local nuevosIdsProyectil: { [number]: boolean } = {}
@@ -697,6 +709,7 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			local estabaVivo = b.vivo
 			local vidaAnterior = b.vida
 			local teniaBuff = b.buffAtaque
+			local teniaToxina = b.enToxina
 			local acabaDeReaparecer = (not estabaVivo and s.a == true) or recienCreada
 
 			b.vida = s.v
@@ -713,21 +726,28 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			if s.id == localUserId then
 				prediccion.reconciliarSnapshot(s, acabaDeReaparecer)
 			else
-				interpolador.agregarMuestra(s.id, snapshot.st or ahora, s, acabaDeReaparecer)
+				interpolador.agregarMuestra(s.id, tsSrv, snapshot.st or tsSrv, s, acabaDeReaparecer)
 			end
 
 			if s.cur then
 				vfx.emitirCuracion(b.visX, b.visZ)
 				if s.id == localUserId then
-					Sonido.reproducir("Gema")
+					Sonido.reproducir("Curacion")
 				end
 			end
 
 			if not teniaBuff and b.buffAtaque then
 				vfx.emitirActivacionBuff(b.visX, b.visZ)
+				if s.id == localUserId then
+					Sonido.reproducir("ActivacionBuff")
+				end
 			end
 
-			if s.v < vidaAnterior and s.a then
+			if not teniaToxina and b.enToxina and s.id == localUserId then
+				Sonido.reproducir("EntradaToxica")
+			end
+
+			if s.v < vidaAnterior and s.a and not s.ta then
 				b.flashHasta = ahora + 0.16
 				vfx.emitirDanoBacteria(b.visX, b.visZ, b.colorBase)
 				if s.id == localUserId then
@@ -738,13 +758,14 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			end
 
 			if estabaVivo and not s.a then
+				b.muerteHasta = ahora + 0.32
 				vfx.emitirMuerteCelular(b.visX, b.visZ, b.colorBase)
 				b.estela.Enabled = false
 				Sonido.reproducir("Muerte")
 			elseif not estabaVivo and s.a then
 				b.visX = s.x
 				b.visZ = s.z
-				b.escalaSpawn = 0.22
+				b.escalaSpawn = 0.20
 				vfx.emitirReaparicion(s.x, s.z, b.colorBase)
 				if s.id == localUserId then
 					Sonido.reproducir("Reaparicion")
@@ -773,7 +794,6 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			end
 		end
 
-		-- Detectar proyectiles que impactaron cerca de alguna bacteria para emitir destello
 		local rImpactoSq = (PvPConfig.RadioBacteria + PvPConfig.Combate.RadioProyectil + 4.5) ^ 2
 		for oldId, oldP in pairs(proyectilesPrevios) do
 			if not nuevosIdsProyectil[oldId] then
@@ -808,7 +828,7 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 		localDirZ: number,
 		enCombate: boolean,
 		estadoPartida: string?,
-		emitirPasoFn: ((number, number, boolean) -> number?)?
+		emitirPasoFn: ((number, number, boolean) -> (number?, number?, number?))?
 	)
 		local ahora = os.clock()
 		local perfil = PvPConfig.Calidad.Perfiles[calidadActual] or PvPConfig.Calidad.Perfiles.Alto
@@ -825,6 +845,7 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 		local objetivoCamX, objetivoCamZ = 0, 0
 		local camVelX, camVelZ = 0, 0
 		local camFijada = false
+		local localMuerteReciente = false
 
 		for uid, b in pairs(bacterias) do
 			if b.vivo then
@@ -839,52 +860,94 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 						)
 					end
 				else
-					local rx, rz, rvx, rvz = interpolador.muestrear(uid, ahora)
+					local rx, rz, rvx, rvz = interpolador.muestrear(uid, dt)
 					b.visX = rx
 					b.visZ = rz
 					b.vx = rvx
 					b.vz = rvz
 				end
 
-				-- Suavizado de crecimiento al reaparecer (génesis celular)
+				-- Reconstrucción progresiva tras respawn (Respawning -> Normal)
 				if b.escalaSpawn < 1 then
 					b.escalaSpawn = math.min(1, b.escalaSpawn + dt * 3.8)
 				end
 
 				local rapidez = math.sqrt(b.vx * b.vx + b.vz * b.vz)
 				local factorVel = math.clamp(rapidez / PvPConfig.VelocidadBase, 0, 1.15)
+				if uid == localUserId and factorVel > 0.55 then
+					Sonido.reproducir("Propulsion")
+				end
+
+				-- Rotación progresiva acotada (evita giros bruscos de 90° en 1 frame)
+				local angPrev = math.atan2(b.headingZ, b.headingX)
 				if rapidez > 0.6 then
 					local hx = b.vx / rapidez
 					local hz = b.vz / rapidez
-					local giro = math.min(1, dt * 14)
-					b.headingX += (hx - b.headingX) * giro
-					b.headingZ += (hz - b.headingZ) * giro
-					local hm = math.sqrt(b.headingX * b.headingX + b.headingZ * b.headingZ)
-					if hm > 1e-4 then
-						b.headingX /= hm
-						b.headingZ /= hm
-					end
+					local angObj = math.atan2(hz, hx)
+					local deltaAng =
+						math.atan2(math.sin(angObj - angPrev), math.cos(angObj - angPrev))
+					local maxPasoGiro = math.min(math.abs(deltaAng), 12 * dt)
+					local pasoAng = math.sign(deltaAng) * maxPasoGiro
+					local nuevoAng = angPrev + pasoAng
+					b.headingX = math.cos(nuevoAng)
+					b.headingZ = math.sin(nuevoAng)
+					b.velGiroSuave += (deltaAng / math.max(1e-3, dt) - b.velGiroSuave) * math.min(
+						1,
+						dt * 10
+					)
+				else
+					b.velGiroSuave *= math.exp(-10 * dt)
 				end
 
-				-- Deformación hidrodinámica + latido orgánico en reposo + contracción breve al daño
+				-- Selector de spritesheet Idle (6 FPS) / Move (12 FPS) por acumulador local
+				local usarMove = factorVel > 0.14
+				local texObjetivo = if usarMove then texMoveCache else texIdleCache
+				local tieneSheets = (texObjetivo ~= nil)
+				if tieneSheets and texObjetivo then
+					if b.enMoveSheet ~= usarMove then
+						b.enMoveSheet = usarMove
+						b.spriteImg.Image = texObjetivo
+					end
+					local fpsAnim = if usarMove
+						then FPS_MOVE * math.clamp(0.6 + factorVel * 0.52, 0.6, 1.25)
+						else FPS_IDLE
+					b.animAcum += dt * fpsAnim
+					if b.animAcum >= 1 then
+						local pasosCuadro = math.floor(b.animAcum)
+						b.animAcum -= pasosCuadro
+						b.cuadroActual = ((b.cuadroActual - 1 + pasosCuadro) % NUM_CUADROS) + 1
+						b.spriteImg.ImageRectOffset =
+							Vector2.new((b.cuadroActual - 1) * TAM_CUADRO, 0)
+					end
+					b.spriteImg.ImageRectSize = Vector2.new(TAM_CUADRO, TAM_CUADRO)
+					b.respaldoCuerpo.BackgroundTransparency = 1
+				else
+					b.spriteImg.ImageRectSize = Vector2.zero
+					b.respaldoCuerpo.BackgroundTransparency = 0.08
+				end
+
+				b.estadoVisual = actualizarEstadoVisual(b, ahora, factorVel)
+
+				-- Deformación hidrodinámica + inclinación al girar + latido orgánico
 				local golpe = ahora < b.flashHasta
-				local latido = 1 + (0.025 + 0.015 * factorVel) * math.sin(ahora * 5.2 + uid)
-				local contraccion = if golpe then 0.88 else 1.0
+				local latido = 1 + (0.022 + 0.015 * factorVel) * math.sin(ahora * 5.2 + uid)
+				local contraccion = if golpe then 0.87 else 1.0
+				local giroSquash = math.min(0.08, math.abs(b.velGiroSuave) * 0.012)
 				local escTotal = b.escalaSpawn * latido * contraccion
-				local baseDiam = PvPConfig.RadioBacteria * 3.1 * escTotal
-				local ancho = baseDiam * (1 - 0.06 * factorVel)
-				local largo = baseDiam * (1 + 0.14 * factorVel)
+				local baseDiam = PvPConfig.RadioBacteria * 5.8 * escTotal
+				local ancho = baseDiam * (1 - 0.05 * factorVel + giroSquash)
+				local largo = baseDiam * (1 + 0.10 * factorVel - giroSquash * 0.5)
 				b.portador.Size = Vector3.new(ancho, 0.35, largo)
 
-				-- Color base / flash de daño / tinte tóxico sutil
 				local colorVisual = if golpe
 					then COLOR_GOLPE
-					elseif b.danoToxico then b.colorBase:Lerp(COLOR_TOXINA, 0.38)
+					elseif b.danoToxico then b.colorBase:Lerp(COLOR_TOXINA, 0.42)
 					else b.colorBase
-				b.membranaImg.ImageColor3 = colorVisual
-				b.citoplasmaFrame.BackgroundColor3 =
-					colorVisual:Lerp(Color3.fromRGB(10, 22, 34), 0.58)
-				b.danoImg.ImageTransparency = if golpe then 0.15 else 1
+				b.spriteImg.ImageColor3 = colorVisual:Lerp(Color3.new(1, 1, 1), 0.14)
+				b.spriteImg.ImageTransparency = if tieneSheets then 0.02 else 1
+				b.spriteImg.Rotation = ROTACION_BASE_SPRITE
+					+ math.clamp(b.velGiroSuave * 1.8, -8, 8)
+				b.danoImg.ImageTransparency = if golpe then 0.14 else 1
 
 				-- Escudo energético de protección
 				local escStroke = b.escudoFrame:FindFirstChildOfClass("UIStroke")
@@ -914,12 +977,12 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 					b.auraEstadoFrame.BackgroundTransparency = 0.85
 					if auraStroke then
 						auraStroke.Color = COLOR_BUFF_ATP
-						auraStroke.Transparency = 0.22 + 0.15 * math.sin(ahora * 10)
+						auraStroke.Transparency = 0.20 + 0.15 * math.sin(ahora * 10)
 					end
 					for idx, orb in ipairs(b.atpOrbits) do
 						local ang = ahora * 3.8 + (idx / 3) * math.pi * 2
 						orb.Position =
-							UDim2.fromScale(0.5 + math.cos(ang) * 0.43, 0.5 + math.sin(ang) * 0.43)
+							UDim2.fromScale(0.5 + math.cos(ang) * 0.34, 0.5 + math.sin(ang) * 0.34)
 						orb.BackgroundTransparency = 0.08
 					end
 				else
@@ -944,7 +1007,7 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 						b.auraEstadoFrame.BackgroundTransparency = 0.86
 						if auraStroke then
 							auraStroke.Color = COLOR_BIO_LENTO
-							auraStroke.Transparency = 0.35
+							auraStroke.Transparency = 0.34
 						end
 					else
 						b.auraEstadoFrame.BackgroundTransparency = 1
@@ -958,54 +1021,13 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 					if b.enBiopelicula then
 						local wob = 0.03 * math.sin(ahora * 4 + idx)
 						hilo.BackgroundTransparency = 0.28
-						hilo.Size = UDim2.fromScale(0.24 + wob, 0.045)
+						hilo.Size = UDim2.fromScale(0.20 + wob, 0.036)
 					else
 						hilo.BackgroundTransparency = 1
 					end
 				end
 
-				-- Inercia de organelos internos (nucleoide y ribosomas)
-				local invDt = if dt > 1e-4 then 1 / dt else 60
-				local accX = (b.vx - b.ultVx) * invDt
-				local accZ = (b.vz - b.ultVz) * invDt
-				b.ultVx, b.ultVz = b.vx, b.vz
-				b.nucOffX += (math.clamp(-accX * 0.0012, -0.07, 0.07) - b.nucOffX) * math.min(
-					1,
-					dt * 8
-				)
-				b.nucOffZ += (math.clamp(-accZ * 0.0012, -0.07, 0.07) - b.nucOffZ) * math.min(
-					1,
-					dt * 8
-				)
-				b.nucleoideWrap.Position = UDim2.fromScale(0.5 + b.nucOffX, 0.5 + b.nucOffZ)
-				b.nucleoideWrap.Rotation = math.sin(ahora * 1.4 + uid) * 14
-
-				for _, rib in ipairs(b.ribosomas) do
-					local ang = rib.angBase + ahora * rib.vel * (0.4 + factorVel)
-					rib.frame.Position = UDim2.fromScale(
-						0.5 + math.cos(ang) * rib.radio,
-						0.5 + math.sin(ang) * rib.radio
-					)
-				end
-
-				-- Animación sinusoidal orgánica de los 3 flagelos Beam
-				local freqFlag = 4.6 + factorVel * 14.5
-				local ampFlag = 0.42 + factorVel * 0.85
-				for _, fl in ipairs(b.flagelos) do
-					fl.beam.Enabled = true
-					local fase = ahora * freqFlag + fl.desfase + uid
-					local onda = math.sin(fase) * ampFlag
-					local tailEndX = fl.baseX + onda * 0.8
-					local tailZ = (largo * 0.42) + fl.largo * (0.86 + 0.16 * factorVel)
-					fl.a0.Position = Vector3.new(fl.baseX, 0, largo * 0.38)
-					fl.a1.Position = Vector3.new(tailEndX, 0, tailZ)
-					fl.beam.CurveSize0 = onda * 1.15
-					fl.beam.CurveSize1 = math.sin(fase + 1.8) * ampFlag * 1.45
-				end
-
-				-- Estela de nado en movimiento
-				b.estela.Enabled = perfil.estelas and factorVel > 0.25 and b.escalaSpawn > 0.7
-
+				b.estela.Enabled = perfil.estelas and factorVel > 0.22 and b.escalaSpawn > 0.7
 				b.anatomiaGui.Enabled = true
 				b.etiqueta.Enabled = true
 				local pos = Vector3.new(b.visX, Y_BACTERIA, b.visZ)
@@ -1024,20 +1046,37 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 					camVelX = b.vx
 					camVelZ = b.vz
 				end
+			elseif ahora < b.muerteHasta then
+				-- Animación visual de lisis celular tras morir (0.32 s)
+				b.estadoVisual = "Dying"
+				local rem = math.clamp((b.muerteHasta - ahora) / 0.32, 0, 1)
+				local diam = PvPConfig.RadioBacteria * 5.8 * (0.45 + 0.55 * rem)
+				b.portador.Size = Vector3.new(diam, 0.35, diam)
+				b.spriteImg.ImageTransparency = 1 - rem * 0.85
+				b.danoImg.ImageTransparency = 1 - rem * 0.7
+				b.anatomiaGui.Enabled = true
+				b.etiqueta.Enabled = false
+				b.estela.Enabled = false
+				ponerCF(b.portador, CFrame.new(b.visX, Y_BACTERIA, b.visZ))
+				if uid == localUserId then
+					objetivoCamX = b.visX
+					objetivoCamZ = b.visZ
+					localMuerteReciente = true
+				end
 			else
+				b.estadoVisual = "Dying"
 				b.anatomiaGui.Enabled = false
 				b.etiqueta.Enabled = false
 				b.estela.Enabled = false
-				for _, fl in ipairs(b.flagelos) do
-					fl.beam.Enabled = false
-				end
 				ponerCF(b.portador, CFrame.new(b.visX, -40, b.visZ))
 			end
 		end
 
-		-- Proyectiles modernos orientados según su vector de velocidad autoritativo
+		-- Proyectiles modernos interpolados por tiempo de servidor sincronizado
 		local projLista = if ultimoSnapshot then (ultimoSnapshot.p or {}) else {}
-		local dtExtrap = math.min(0.10, math.max(0, ahora - tiempoSnapshot))
+		local dtExtrap = if ultimoSnapshotTs > 0
+			then math.clamp(Workspace:GetServerTimeNow() - ultimoSnapshotTs, 0, 0.10)
+			else 0
 		local totalProj = #projLista
 
 		for i = 1, totalProj do
@@ -1061,6 +1100,8 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			local vm = math.sqrt(p.vx * p.vx + p.vz * p.vz)
 			local dx = if vm > 1e-3 then p.vx / vm else 1
 			local dz = if vm > 1e-3 then p.vz / vm else 0
+			local pulsoProj = 1 + 0.10 * math.sin(ahora * 22 + p.id)
+			vp.parte.Size = Vector3.new(2.3 * pulsoProj, 0.28, 3.0 * pulsoProj)
 			local pVec = Vector3.new(px, Y_PROYECTIL, pz)
 			ponerCF(vp.parte, CFrame.lookAt(pVec, Vector3.new(px + dx, Y_PROYECTIL, pz + dz)))
 		end
@@ -1081,15 +1122,16 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 			or (if enCombate then PvPConfig.Estados.Running else PvPConfig.Estados.Waiting)
 		local hayBacteriaLocal = (bacterias[localUserId] ~= nil)
 		local localViva = hayBacteriaLocal and bacterias[localUserId].vivo
-		local esVistaCombate = (estado == PvPConfig.Estados.Running and localViva)
-			or (estado == PvPConfig.Estados.Waiting and hayBacteriaLocal)
+		local esVistaCombate = (
+			estado == PvPConfig.Estados.Running and (localViva or localMuerteReciente)
+		) or (estado == PvPConfig.Estados.Waiting and hayBacteriaLocal)
 
 		camara.actualizar(dt, objetivoCamX, objetivoCamZ, camVelX, camVelZ, esVistaCombate)
 	end
 
 	function api.obtenerTelemetria(): { [string]: any }
 		local telPred = prediccion.obtenerTelemetria()
-		local modoInterp, edadSnapMs = interpolador.obtenerEstadoResumen()
+		local telRem = interpolador.obtenerTelemetriaRemota()
 		local localPlr = Players.LocalPlayer
 		if localPlr then
 			local ok, pVal = pcall(function()
@@ -1099,24 +1141,38 @@ function RenderizadorPvP.crear(localUserId: number, vfxCompartido: any?)
 				ultimoPingMs = pVal * 1000
 			end
 		end
+
+		local localVisual = bacterias[localUserId]
 		return {
 			seqLocal = telPred.seqLocal,
 			seqConfirmada = telPred.seqConfirmada,
 			pendientes = telPred.pendientes,
 			errorUltimo = telPred.errorUltimo,
+			errorP95 = telPred.errorP95,
 			errorPico = telPred.errorPico,
+			stallsAcumulador = telPred.stallsAcumulador,
 			visX = telPred.visX,
 			visZ = telPred.visZ,
 			authX = telPred.authX,
 			authZ = telPred.authZ,
 			vx = telPred.vx,
 			vz = telPred.vz,
+			estadoVisual = if localVisual then localVisual.estadoVisual else "-",
+			cuadroAnim = if localVisual then localVisual.cuadroActual else 0,
 			snapshotHz = frecuenciaSnapshotsHz,
-			edadSnapMs = edadSnapMs,
+			edadSnapMs = telRem.edadSnapMs,
+			intervaloSnapMs = telRem.intervaloMs,
+			jitterSnapMs = telRem.jitterMs,
+			bytesSnapProm = bytesSnapPromedio,
 			pingMs = ultimoPingMs,
-			modoInterp = modoInterp,
+			modoInterp = telRem.modo,
+			remoto = telRem,
 			vfxActivos = vfx.obtenerConteoActivos(),
 			calidad = calidadActual,
+			assetsListos = estadoPreloadGlobal.listo,
+			assetsCargados = estadoPreloadGlobal.cargados,
+			assetsTotal = estadoPreloadGlobal.total,
+			assetsFallidos = estadoPreloadGlobal.fallidos,
 		}
 	end
 
