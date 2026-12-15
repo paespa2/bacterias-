@@ -1,0 +1,30 @@
+{
+  "project": "Colonia: Mutacion",
+  "universeId": 10787618282,
+  "placeId": 84380889453939,
+  "generatedAt": "2026-12-14",
+  "generator": "tools/generate_assets.ps1",
+  "status": "uploaded",
+  "assets": [
+    { "key": "PvP.Bacteria.PlayerIdle", "path": "assets/bacteria/bacteria_player_idle.png", "size": "2048x512 (4x512x512)", "assetId": "rbxassetid://94391393569855", "status": "uploaded" },
+    { "key": "PvP.Bacteria.PlayerMove", "path": "assets/bacteria/bacteria_player_move.png", "size": "2048x512 (4x512x512)", "assetId": "rbxassetid://111082296843272", "status": "uploaded" },
+    { "key": "PvP.Bacteria.Membrane", "path": "assets/bacteria/bacteria_membrane.png", "size": "512x512", "assetId": "rbxassetid://94743532135825", "status": "uploaded" },
+    { "key": "PvP.Bacteria.Nucleoid", "path": "assets/bacteria/bacteria_nucleoid.png", "size": "512x512", "assetId": "rbxassetid://107467151709204", "status": "uploaded" },
+    { "key": "PvP.Bacteria.Flagella", "path": "assets/bacteria/bacteria_flagella.png", "size": "512x512", "assetId": "rbxassetid://77411612382095", "status": "uploaded" },
+    { "key": "PvP.Bacteria.Damage", "path": "assets/bacteria/bacteria_damage.png", "size": "512x512", "assetId": "rbxassetid://80353051101775", "status": "uploaded" },
+    { "key": "PvP.Mapa.AgarBase", "path": "assets/map/agar_base.png", "size": "512x512", "assetId": "rbxassetid://121629866382588", "status": "uploaded" },
+    { "key": "PvP.Mapa.AgarNoise", "path": "assets/map/agar_noise.png", "size": "512x512", "assetId": "rbxassetid://125451731908278", "status": "uploaded" },
+    { "key": "PvP.Mapa.Biofilm", "path": "assets/map/biofilm_texture.png", "size": "512x512", "assetId": "rbxassetid://78875933059470", "status": "uploaded" },
+    { "key": "PvP.Mapa.Toxic", "path": "assets/map/toxic_texture.png", "size": "512x512", "assetId": "rbxassetid://119380819533191", "status": "uploaded" },
+    { "key": "PvP.Mapa.Nutrient", "path": "assets/map/nutrient_texture.png", "size": "512x512", "assetId": "rbxassetid://116208305691109", "status": "uploaded" },
+    { "key": "PvP.Efectos.ProjectileGlow", "path": "assets/effects/projectile_glow.png", "size": "512x512", "assetId": "rbxassetid://96589089604898", "status": "uploaded" },
+    { "key": "PvP.Efectos.ImpactBurst", "path": "assets/effects/impact_burst.png", "size": "512x512", "assetId": "rbxassetid://76424026354185", "status": "uploaded" },
+    { "key": "PvP.Efectos.CollectionBurst", "path": "assets/effects/collection_burst.png", "size": "512x512", "assetId": "rbxassetid://98899620103158", "status": "uploaded" },
+    { "key": "PvP.Efectos.EnergyRing", "path": "assets/effects/energy_ring.png", "size": "512x512", "assetId": "rbxassetid://118516357717863", "status": "uploaded" },
+    { "key": "PvP.Efectos.CellDissolve", "path": "assets/effects/cell_dissolve.png", "size": "512x512", "assetId": "rbxassetid://78402275440495", "status": "uploaded" },
+    { "key": "PvP.IconosUI.ATP", "path": "assets/ui/icons/icon_atp.png", "size": "256x256", "assetId": "rbxassetid://81453062916558", "status": "uploaded" },
+    { "key": "PvP.IconosUI.Nutrient", "path": "assets/ui/icons/icon_nutrient.png", "size": "256x256", "assetId": "rbxassetid://82860753253090", "status": "uploaded" },
+    { "key": "PvP.IconosUI.Biofilm", "path": "assets/ui/icons/icon_biofilm.png", "size": "256x256", "assetId": "rbxassetid://128492838383067", "status": "uploaded" },
+    { "key": "PvP.IconosUI.Toxic", "path": "assets/ui/icons/icon_toxic.png", "size": "256x256", "assetId": "rbxassetid://85354161318757", "status": "uploaded" }
+  ]
+}
